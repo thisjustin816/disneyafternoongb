@@ -6,7 +6,9 @@ from relocate import FIRST, SAME, WORK, Plan
 from tools import lines, ranges, spans, word
 
 ROM_BANK = 0x20
-COLORS = 0xC400                                 # the palette of each sprite tile, one page of work RAM, then of each background tile
+# The palette of each sprite tile, one page of work RAM, then of each background tile. The game's lists of objects start at $c14b and
+# have no limit. They are known to reach $c434.
+COLORS = 0xC600
 
 # Code that nothing in the ROM gives away: it is called through work RAM or by commands that look like data.
 ENTRIES = list(ranges("""
@@ -67,7 +69,7 @@ def plan(rom):
         data_first=[(start, end, ()) for start, end in spans("23ad-24a5 1cd2-2029 2029-21f4 21f4-2296 2296-23ad")],
         moved=[(0x0231, 0x0248, "w", WORK), (0x02C7, 0x02CE, "x", FIRST + WORK), (0x0A2D, 0x0A3A, "x", WORK)],
         moved_edits=MOVED_EDITS, replaced=REPLACED, patches=PATCHES, code=code(),
-        free_first=spans("0000-0150 1cd2-2000"), work=spans("c600-cd00 dc04-dd00"),
+        free_first=spans("0000-0150 1cd2-2000"), work=spans("c800-cd00 dc04-dd00"),
         # The game jumps to $dc01 at its start.
         work_bytes={0xDC01: 0xC3, 0xDC02: 0x01, 0xDC03: 0x40})
 
