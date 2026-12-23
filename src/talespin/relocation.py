@@ -106,6 +106,7 @@ PATCHES = {
     0x1282: ["call h_start"],
     0x13BB: ["jp h_done"],
     0x0853: ["call h_set"],
+    0x120B: ["call h_stream"],
     0x03F7: ["call h_on"],
     0x0D61: ["call sprite"] + ["nop"] * 5,
 }
@@ -223,6 +224,21 @@ def code():
             pop hl
             {call_color(SET_LOADED)}
             ret""")),
+        # In flight the next part's set comes in a few tiles a frame. hl = where it starts plus 2, bc = its size in bytes.
+        # The game keeps where it goes at $ff9f.
+        "h_stream": (WORK, lines(f"""h_stream:
+            ld a,l
+            ldh [$9d],a
+            push hl
+            push bc
+            ldh a,[$9f]
+            ld e,a
+            ldh a,[$a0]
+            ld d,a
+            {call_color(SET_STREAMED)}
+            pop bc
+            pop hl
+            ret""")),
         "h_on": (WORK, lines(f"""h_on:
             push hl
             push de
@@ -276,4 +292,4 @@ def code():
 
 
 # The color code's entries, from color.asm
-SET_LOADED, SCREEN_ON, FLUSH, GAME_STARTS, LEVEL_DONE = 0xA000, 0xA003, 0xA006, 0xA009, 0xA00C
+SET_LOADED, SCREEN_ON, FLUSH, GAME_STARTS, LEVEL_DONE, SET_STREAMED = range(0xA000, 0xA012, 3)

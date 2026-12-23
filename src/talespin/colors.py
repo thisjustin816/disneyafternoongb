@@ -41,10 +41,10 @@ def tables(rom):
     tiles, edges, _ = levels.separated(rom)
     title_letters, title_tiles = title.recolored(rom)
     names = list(title.PALETTES)
-    background = levels.palette_numbers(edges) | screens.palette_numbers() | {
+    background = levels.palette_numbers(rom, edges) | screens.palette_numbers() | {
         title.SET: [names.index(letter) for letter in title_letters],
         SPLASH_SET: [WOOD if tile in ranges(WOOD_IN_SPLASH) else 0 for tile in range(SET_TILES)], BONUS_SET: [0] * SET_TILES}
-    objects = sprites.palette_numbers()
+    objects = sprites.palette_numbers() | sprites.streamed_palette_numbers()
     shown = scenes()
     scene_of = {number: index for index, (number, _, _) in enumerate(shown)}
     text_scene = scene_of[screens.FONT]

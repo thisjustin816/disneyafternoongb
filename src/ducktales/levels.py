@@ -7,7 +7,7 @@ from ducktales.art import floors, video_number, video_tiles
 from tools import BLACK, WHITE, cell, flood, grid
 
 HUD = [BLACK, "585858", "A8A8A8", WHITE]
-HEARTS = [BLACK, "F89000", "E01800", WHITE]
+HEARTS = [BLACK, "585858", "E01800", WHITE]
 AMAZON, HIMALAYAS, TRANSYLVANIA, MINES, MOON = LEVELS = 0x38, 0x39, 0x3A, 0x3B, 0x3C        # the background set of each
 PALETTES = {
     AMAZON: {

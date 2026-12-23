@@ -34,6 +34,7 @@ The color code runs at double speed from cartridge RAM.
 - **Sprites:** each tile of a sprite set has a palette number, which replaces the one in the game's sprite list. If bit 7 is set, the tile is drawn twice: a second sprite in front holds the orange part, from video bank 1.
 - **Sprite limit:** the LCD draws ten sprites on a line. Where the second sprites would push the game's own sprites off a line, `thin` in the color code removes second sprites.
 - **Fades:** DuckTales 2, Darkwing Duck and TaleSpin fade through the shade register. Each step of a fade has its own version of the palettes.
+- **Tiles that load in flight:** TaleSpin loads the next tile set a few tiles a frame while the screen is on. The new palettes apply as soon as the first tiles arrive, so tiles that two neighboring sets share have the same palette slot and colors in both. The sets at the ends of levels 2, 3 and 6 are redrawn in the cartridge's copy of the game, because the loader has no single moment at which the code could redraw them.
 
 The tables come from the `levels.py`, `sprites.py`, `screens.py` and `pictures.py` files of each game. They assign a palette letter to every tile and name the colors. Where one tile holds two materials, a redrawn copy takes its place.
 

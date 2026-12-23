@@ -24,6 +24,29 @@ def unpack(rom, at, count):
     return bytes(result[:count])
 
 
+def pack(data):
+    """The opposite of unpack"""
+    result, last, before = bytearray(), 0, 0
+    for start in range(0, len(data), 8):
+        bits, stored = 0, bytearray()
+        for value in data[start:start + 8]:
+            bits <<= 1
+            if value != before:
+                bits |= 1
+                stored.append(value)
+            last, before = value, last
+        result += bytes([bits]) + stored
+    return bytes(result)
+
+
+def packed_size(rom, at):
+    """The size of a tile set in bytes, and of its packed bytes"""
+    size, packed = word(rom, at) // 8 * 8, 0
+    for _ in range(size // 8):
+        packed += 1 + rom[at + 2 + packed].bit_count()
+    return size, packed
+
+
 def tile_set(rom, bank, address):
     """The 128 tiles of a set. Its first word is its size in bytes."""
     at = offset(bank, address)

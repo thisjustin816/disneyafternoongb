@@ -36,6 +36,10 @@ LEVEL_SETS = {
     0x72FC: ("Y", dict(
         O="20 21 30-32 40-42 27 28", G="1c-1f 2d-2f 3b-3f 4b-4f 51-56 61-66", R="33-36 43-46 68", B="37 38 47 48 22 23 24", T="57-59 67 5a-5f")),
 }
+# Sets that come in with the screen on, at the ends of two levels. color.asm knows them by their address with bit 15 set, because a
+# background set in another bank has the address of one of them.
+STREAMED = 0x8000
+MACHINE_SET, SHIELD_SETS = 0x57C3, (0x4000, 0x4016, 0x4069)
 PICTURE_SETS = {
     0x549E: ("g", dict(o="58 59 68 69")), 0x40C9: ("z", dict(k="00-0b 10-1b 20-2b 30-3b 40-4b")),
     0x4725: ("g", dict(n="30-35 40-45 50-52 60-62 37 47 56 63", l="70-72 0c-0f 1c-1f 2c-2f 38-3f 48-4f 58-5f 68-6f 78-7f")),
@@ -48,3 +52,8 @@ def palette_numbers():
     return {
         number: [list(palettes).index(letter) for letter in letters(SET_TILES, default, **tiles)]
         for sets, palettes in ((LEVEL_SETS, IN_LEVELS), (PICTURE_SETS, IN_PICTURES)) for number, (default, tiles) in sets.items()}
+
+
+def streamed_palette_numbers():
+    shield = [list(IN_LEVELS).index("Y")] * SET_TILES
+    return {STREAMED | MACHINE_SET: palette_numbers()[MACHINE_SET]} | {STREAMED | number: shield for number in SHIELD_SETS}

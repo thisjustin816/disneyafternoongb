@@ -2,7 +2,7 @@
 import numpy as np
 
 from ducktales.art import queued_layout, tile_number, video_number, video_tiles
-from ducktales.levels import HEARTS, HUD, PALETTES, AMAZON
+from ducktales.levels import AMAZON, HUD, PALETTES
 from tools import BLACK, WHITE, cell, flood, points, ranges
 
 SKY, RED, GOLD, EYE = "0D57FF", "D83000", "FA9E00", "A8E0FF"

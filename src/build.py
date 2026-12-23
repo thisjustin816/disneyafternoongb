@@ -85,7 +85,7 @@ def build_darkwing(rom):
 def build_talespin(rom):
     plan = talespin.relocation.plan(rom)
     game = Game(rom, plan)
-    talespin.levels.write_rooms(game.banks, talespin.levels.separated(rom)[2])
+    talespin.levels.write_rooms(game.banks, rom)
     constants = color_constants(
         "talespin", talespin.relocation, game, "w_0231", BGT=talespin.relocation.COLORS + 0x100, TIMER=game.labels["timer"],
         ROM_BANK=plan.rom_bank)

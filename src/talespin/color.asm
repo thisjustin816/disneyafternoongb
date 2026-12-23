@@ -8,6 +8,7 @@ LOAD "ramcode",SRAM[$A000]
   jp flush                        ; $a006
   jp game_starts                  ; $a009
   jp level_done                   ; $a00c
+  jp set_streamed                 ; $a00f
   ds $14-@+$A000,0
   jp VBL
   jp STATI
@@ -78,6 +79,11 @@ set_loaded:
   ld a,d
   cp $88
   jr nc,.notobj
+  xor e                           ; e = the first tile, d in $80-$87 and the low half of e is 0
+  and $0f
+  xor e
+  swap a
+  ld e,a
   call obrow
   inc hl
   jr .rows
@@ -123,6 +129,23 @@ set_loaded:
   pop bc
   jr .t
 .end: jp tables_out
+; a level's next set starts to come in with the screen on, so VBlank can use oldbank in the middle of this
+set_streamed:
+  ld a,d
+  cp $90
+  jr nc,.b
+  set 7,h                         ; how the table tells sprites that are streamed
+.b:
+  ld a,[SHOWS]
+  push af
+  call set_loaded
+  xor a                           ; the screen does not come on again for it
+  ld [fresh],a
+  pop af
+  ld [SHOWS],a
+  add ROM_BANK
+  ld [$2100],a
+  ret
 ; hl = number of a row of palette numbers, e = first tile, c = how many. Keeps bc, moves hl on.
 obrow: ld d,HIGH(OBT)
   jr rowc
@@ -155,12 +178,12 @@ choose:
   jr z,.text
   cp $fd
   jr z,.back
-  cp ICE                          ; the bonus stage flies through the ice cave's tiles
+  cp ICE                          ; the bonus stage and the ending show the ice cave's tiles as clouds
   jr nz,.set
   ld a,[$cd67]
-  cp 6
+  cp 3                            ; the ice cave's own level
   ld a,ICE
-  jr nz,.set
+  jr z,.set
   inc a
 .set: ld [scene],a
   ld [place],a
