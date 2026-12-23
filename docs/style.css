@@ -1,0 +1,16 @@
+@import "page.css";
+:root {
+  --ink: #2a0838;
+  --page: #dff3f2;
+  --title: #8400ad;
+  --accent: #21a5a5;
+  --action: #8400ad;
+  --action-hover: #5f007d;
+  --link: #7a00a0;
+  --line: #a9c9c8;
+  --quiet: #55506a;
+  --drop: #f3fbfb;
+  --drop-over: #cfeeed;
+  --ready: #94e721;
+}
+h1 b { color: #ef39c6; }

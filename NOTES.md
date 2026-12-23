@@ -1,0 +1,44 @@
+# Notes
+
+## The cartridge
+
+| ROM banks | Contents |
+| --- | --- |
+| `$00`-`$03` | DuckTales, with the interrupt vectors and the loader in the free part of bank 0 |
+| `$04` | Menu |
+| `$05`-`$09` | Pictures of the splash and the menu |
+| `$10`-`$17`, `$18`-`$1F`, `$20`-`$27` | DuckTales 2, Darkwing Duck, TaleSpin |
+| `$28`-`$2D` | The RAM images of those three games, two banks each |
+| `$30`-`$33` | Color code and tables for each game |
+| `$34`-`$47` | Pictures of the questions about a save, five for each game |
+
+| RAM bank | DuckTales | The other games |
+| --- | --- | --- |
+| 0, 1 | | The game's fixed bank |
+| 2 | Color code, save | DuckTales' save stays here |
+| 3 | | Color code, one save for each game |
+
+## Moving a fixed bank to RAM
+
+Every game expects its own first 16 KiB at `$0000`, but a mapper only switches the second half of the ROM area. DuckTales stays at `$0000`. For each of the other games, the first bank is taken apart, and its code and data go to two 8 KiB banks of cartridge RAM and a few free places in work RAM. The loader copies them there when the game starts.
+
+`src/relocate.py` does this, with `src/codemap.py` to tell code from data and `src/sm83.py` to read and write instructions. Each game's `relocation.py` lists what the code alone does not show: entry points that are only reached through tables, numbers that are addresses, and the formats of its script commands. The build stops if an instruction it does not expect turns up in the places that it changes.
+
+DuckTales 2 and Darkwing Duck share an engine with a script interpreter. The interpreter goes in the second RAM bank and the rest of the engine in the first. Short stubs in work RAM switch between the two (`src/engine/hooks.py`).
+
+## Color
+
+The color code runs at double speed from cartridge RAM.
+
+- **Backgrounds:** every tile set has a palette number for each tile. When the game writes a tile to the map, the code writes the matching attribute.
+- **Sprites:** each tile of a sprite set has a palette number, which replaces the one in the game's sprite list. If bit 7 is set, the tile is drawn twice: a second sprite in front holds the orange part, from video bank 1.
+- **Sprite limit:** the LCD draws ten sprites on a line. Where the second sprites would push the game's own sprites off a line, `thin` in the color code removes second sprites.
+- **Fades:** DuckTales 2, Darkwing Duck and TaleSpin fade through the shade register. Each step of a fade has its own version of the palettes.
+
+The tables come from the `levels.py`, `sprites.py`, `screens.py` and `pictures.py` files of each game. They assign a palette letter to every tile and name the colors. Where one tile holds two materials, a redrawn copy takes its place.
+
+## Saves
+
+None of the games has saves or passwords. Each one keeps its progress in one or two blocks of work RAM. When the next map, shop or level starts after a finished level, `save_put` in `src/engine/save.asm` copies those blocks to cartridge RAM with two checksums. If the player picks Continue, the menu marks the save, and the game puts the blocks back and starts in the screen that was saved.
+
+A save counts only if its mark and both checksums are right, so random data in new cartridge RAM is ignored.

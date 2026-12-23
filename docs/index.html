@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Disney Afternoon DX converter</title>
+<meta name="description" content="Combine DuckTales, DuckTales 2, TaleSpin and Darkwing Duck into one Game Boy Color ROM with full color, in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1l7 13H1z' fill='%2394e721' stroke='%23400058'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Disney Afternoon <b>DX</b></h1>
+  <p class="lead">Four Game Boy games in one Game Boy Color ROM, all in full color and with saves.</p>
+
+  <section aria-labelledby="make">
+    <h2 id="make">Make the ROM</h2>
+    <p>Add the original, unpatched ROM of each game. The files stay on this device. Nothing is uploaded.</p>
+    <label id="drop">
+      <input type="file" id="files" multiple>
+      <strong>Choose the ROMs</strong>
+      <span>or drop them here, together or one at a time</span>
+    </label>
+    <ul id="games"></ul>
+    <div id="problems" role="alert"></div>
+    <p id="status" role="status"></p>
+    <a id="save" hidden></a>
+  </section>
+
+  <section aria-labelledby="play">
+    <h2 id="play">Play it</h2>
+    <p>The ROM is for a Game Boy Color, or an emulator or console that runs its games. A cartridge needs MBC5, 2&nbsp;MiB of ROM and 32&nbsp;KiB of battery-backed RAM.</p>
+    <p>To change games, turn the power off and on.</p>
+    <p>All tests so far were in an emulator, not on real hardware.</p>
+  </section>
+
+  <section aria-labelledby="added">
+    <h2 id="added">What's added</h2>
+    <ul class="plain">
+      <li>All four games are in full color, with colors based on the NES versions.</li>
+      <li>Each game saves when a level is finished. After that, the menu offers to continue, start a new game or erase the save.</li>
+    </ul>
+    <p>The games play as before, with less slowdown.</p>
+    <p><a href="https://github.com/thisjustin816/disneyafternoongb">Source code and technical notes</a></p>
+  </section>
+  <footer>A fan project, not affiliated with Disney or Capcom. No ROMs are included.</footer>
+</main>
+<script type="module" src="page.js"></script>
+</body>
+</html>
