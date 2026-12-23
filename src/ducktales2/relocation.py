@@ -61,7 +61,7 @@ def plan():
         pointers=POINTERS,
         data=NOT_CODE,
         tables=[(0x094A, 16), (0x0FF5, 3), (0x1017, 3), (0x101D, 7), (0x1047, 5), (0x1065, 7), (0x1207, 6), (0x1213, 15), (0x12F2, 14),
-                (0x5D4E, 128), (0x2FBC, 7), (0x3020, 7)],
+                (0x5D4E, 128), (0x2FBC, 7), (0x3020, 7), (0x454A, 5), (0x4570, 5)],
         interpreter=Interpreter(0x14AF, OPERANDS, lowest_script=0x2000),
         interpreter_code=(0x14AF, 0x18CA),
         interpreter_shared=spans("158c-1591 16b0-16f1"),
