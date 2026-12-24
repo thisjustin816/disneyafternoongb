@@ -1,6 +1,7 @@
-"""The splash and the four menu pictures, from PNG files with any color for each pixel.
+"""The title screen and the four menu pictures, from PNG files with any color for each pixel.
 
-A picture gets the eight palettes of four colors that change it least. The splash changes two of its palettes at line 72."""
+A menu picture gets the eight palettes of four colors that change it least. The title screen changes its palettes on every line: see
+hicolor.py."""
 import itertools
 from pathlib import Path
 
@@ -8,7 +9,8 @@ import numpy as np
 from PIL import Image
 
 from engine.tables import palette_bytes
-from tools import BANK, cell, distance, encode_tile
+from menu import hicolor
+from tools import BANK, cell, distance, encode_tile, words
 
 HERE = Path(__file__).resolve().parent
 COLORS = {
@@ -18,11 +20,12 @@ COLORS = {
 APART = {"yellow", "lime"}                      # two letters of the logo: one must not take the other's color
 PALETTES, PALETTE_COLORS = 8, 4
 ROWS, COLUMNS = 18, 20
-SPLIT_ROW, SPLIT_PALETTES = 9, 2                # where the splash changes palettes 6 and 7
-BLINK_ROW, BLINK_COLORS = 15, {"white", "purple"}       # the line that blinks keeps one palette
 # Places in a picture's bank. The attributes come twice, for tiles in video bank 0 and in bank 1.
 LAYOUT, PALETTE_DATA = 0x1000, 0x1700
-SEARCHES, SPLIT_SEARCHES = 6, 12
+SEARCHES = 6
+# The title screen's bank, which menu.asm reads. The second map leaves out the prompt, for the time that it is off.
+TITLE = {"TITLE_TILES": 0x0000, "TITLE_MAP": 0x2000, "TITLE_ATTRIBUTES": 0x2240, "TITLE_BLANK": 0x2480, "TITLE_COLORS": 0x26C0}
+PROMPT_ROW = 16
 
 
 # The questions for a game with a save, in the place of the menu's four lines: the lines, and the marked one. menu.asm numbers them in
@@ -114,23 +117,6 @@ def find_palettes(picture):
     return [palettes[choice] for choice in best[1]]
 
 
-def find_split_palettes(picture):
-    """The palettes above SPLIT_ROW and those below it"""
-    palettes, counts, away = costs(picture)
-    cost = np.stack([counts @ one for one in away], 1)
-    above, below, split = cost.copy(), cost.copy(), SPLIT_ROW * COLUMNS
-    above[split:] = below[:split] = 1e12
-    kinds = [cost] * (PALETTES - SPLIT_PALETTES) + [above] * SPLIT_PALETTES + [below] * SPLIT_PALETTES
-    random, best = np.random.RandomState(1), None
-    for _ in range(SPLIT_SEARCHES):
-        chosen = [int(random.randint(len(palettes))) for _ in kinds]
-        result = improve(chosen, lambda: random.permutation(len(kinds)), kinds)
-        if best is None or result < best[0]:
-            best = result, chosen
-    found = [palettes[choice] for choice in best[1]]
-    return found[:PALETTES], found[:PALETTES - SPLIT_PALETTES] + found[PALETTES:]
-
-
 def fit(picture, palettes):
     """The palette number of each tile, and the pixels as places in the palettes"""
     numbers, values = np.zeros((ROWS, COLUMNS), int), np.zeros(picture.shape, int)
@@ -145,24 +131,44 @@ def fit(picture, palettes):
     return numbers, values
 
 
-def bank(picture, split=False):
-    """A picture as a ROM bank: tiles, layout, attributes, palettes. split: change two palettes at SPLIT_ROW, and keep one in BLINK_ROW."""
-    if split:
-        palettes, below = find_split_palettes(picture)
-        numbers, values = fit(picture, palettes)
-        numbers_below, values_below = fit(picture, below)
-        numbers[SPLIT_ROW:], values[SPLIT_ROW * 8:] = numbers_below[SPLIT_ROW:], values_below[SPLIT_ROW * 8:]
-        blink = next(number for number, palette in enumerate(below) if BLINK_COLORS <= set(palette))
-        numbers[BLINK_ROW] = blink
-        line = slice(BLINK_ROW * 8, BLINK_ROW * 8 + 8)
-        values[line] = np.vectorize(below[blink].index)(picture[line])
-    else:
-        palettes = below = find_palettes(picture)
-        numbers, values = fit(picture, palettes)
+def bank(picture):
+    """A menu picture as a ROM bank: tiles, layout, attributes, palettes."""
+    palettes = find_palettes(picture)
+    numbers, values = fit(picture, palettes)
     tiles, layout, attributes = {}, np.zeros((ROWS, 32), np.uint8), np.zeros((ROWS, 32), np.uint8)
     attributes[:, :COLUMNS] = numbers
     for row, column in np.ndindex(ROWS, COLUMNS):
         layout[row, column] = tiles.setdefault(encode_tile(values[cell(row, column)]), len(tiles))
     data = b"".join(tiles).ljust(LAYOUT, b"\0") + layout.tobytes() + attributes.tobytes() + (attributes | 8).tobytes()
-    shown = [[COLORS[color] for color in palette] for palette in palettes + below[PALETTES - SPLIT_PALETTES:]]
+    shown = [[COLORS[color] for color in palette] for palette in palettes]
     return (data.ljust(PALETTE_DATA, b"\0") + palette_bytes(shown)).ljust(BANK, b"\xff")
+
+
+def title_bank():
+    """The title screen as a ROM bank, laid out as in TITLE."""
+    pixels = np.asarray(Image.open(HERE / "title.png").convert("RGB")).astype(int)
+    rows = [[tuple(int(part) for part in color) for color in row] for row in (pixels * 31 + 127) // 255]
+    blank = [row[:] for row in rows]
+    for line in range(8 * PROMPT_ROW, 8 * PROMPT_ROW + 8):
+        blank[line] = [rows[line][0]] * len(rows[line])         # the prompt stands on one color
+    shown, numbers, colors = hicolor.build(rows)
+
+    def tile(source, row, column):
+        palette = numbers[row][column]
+        return encode_tile([[min(range(PALETTE_COLORS), key=lambda i: hicolor.distance(shown[line, palette][i], color))
+                             for color in source[line][8 * column:8 * column + 8]] for line in range(8 * row, 8 * row + 8)])
+
+    # The prompt's row comes first, so that both its versions are in video bank 0 and can share their attributes.
+    order = [PROMPT_ROW] + [row for row in range(ROWS) if row != PROMPT_ROW]
+    tiles, maps, attributes = {}, np.zeros((2, ROWS, 32), np.uint8), np.zeros((ROWS, 32), np.uint8)
+    for row, column in itertools.product(order, range(COLUMNS)):
+        for version, source in enumerate((rows, blank)):
+            number = tiles.setdefault(tile(source, row, column), len(tiles))
+            maps[version, row, column] = number % 256
+        attributes[row, column] = numbers[row][column] | number // 256 << 3
+    parts = {"TITLE_TILES": b"".join(tiles), "TITLE_MAP": maps[0].tobytes(), "TITLE_ATTRIBUTES": attributes.tobytes(),
+             "TITLE_BLANK": maps[1].tobytes(), "TITLE_COLORS": words(red | green << 5 | blue << 10 for four in colors for red, green, blue in four)}
+    result = bytearray(b"\xff" * BANK)
+    for name, data in parts.items():
+        result[TITLE[name]:TITLE[name] + len(data)] = data
+    return bytes(result)

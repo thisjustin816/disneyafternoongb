@@ -1,21 +1,22 @@
-; Splash and menu of the color cartridge. Everything up to the launch runs from work RAM, because it maps the picture banks.
-; Pictures are loaded into the hidden half of video RAM (tiles in bank 0 or 1, map at $9800 or $9C00), so the screen never blanks.
+; Title screen and menu of the color cartridge. Everything up to the launch runs from work RAM, because it maps the picture banks and
+; the banks of the games' sound code. The menu's pictures are loaded into the hidden half of video RAM (tiles in bank 0 or 1, map at
+; $9800 or $9C00), so the screen doesn't blank between them.
 DEF CUR   EQU $c000   ; selected game
 DEF KEYS  EQU $c001
 DEF BUF   EQU $c002   ; half to load next: 0 or 1
 DEF TICK  EQU $c003
-DEF SPLIT EQU $c004   ; the splash changes palettes 6 and 7 below line 71
-DEF TOP   EQU $c010   ; the two palettes above it
-DEF LOW2  EQU $c020   ; and below it
-DEF LINE  EQU $c030   ; the blinking line's tiles
+DEF BANKED EQU $c004  ; the ROM bank that the music goes back to
+DEF PLAYS EQU $c006   ; the game whose music plays
+DEF RETURN EQU $c008  ; the stack while title_frame reads colors with it
+DEF STACK EQU $d000   ; away from the sound code's memory at the end of work RAM
 DEF WANT  EQU $c005   ; the marked answer:
 DEF CONTINUE EQU 0
 DEF NEWGAME  EQU 1
 DEF ERASE    EQU 2
 DEF KEEP     EQU 3    ; these two are the answers to whether to erase the save
 DEF ERASED   EQU 4
-; From build.py: PIX, the bank of the splash (the menu's four pictures follow), and ASK, that of the questions (for each game one
-; picture for each marked answer).
+; From build.py: PIX, the bank of the title screen (the menu's four pictures follow), and ASK, that of the questions (for each game one
+; picture for each marked answer). From pictures.py: MOVING, the first line whose colors stay, and the parts of the title screen's bank.
 SECTION "menu",ROMX[$4000],BANK[1]
 ENTRY:
   ld a,d                          ; what the console left in A
@@ -46,8 +47,8 @@ ENTRY:
   or c
   jr nz,.c
   jp main
-LAUNCH:                           ; the state each game expects: clean video and work RAM, sound on
-  call vblank
+LAUNCH:                           ; the state each game expects: clean memory, and sound as the console starts with
+  call sync
   xor a
   ldh [$ff40],a
   ldh [$ff47],a
@@ -69,6 +70,14 @@ LAUNCH:                           ; the state each game expects: clean video and
 .o: ld [hl+],a
   dec b
   jr nz,.o
+  ldh [$ff26],a
+  ld c,$30
+.wave:
+  ldh [c],a
+  cpl
+  inc c
+  bit 6,c
+  jr z,.wave
   ld a,$80
   ldh [$ff26],a
   ld a,$77
@@ -80,20 +89,28 @@ LAUNCH:                           ; the state each game expects: clean video and
   ld d,0
   ld hl,IMAGES
   add hl,de
-  ld a,[hl]
-  ld [$dfef],a
+  ld e,[hl]
+  call clear_high                 ; before work RAM, where the stack is
   ld hl,$c000
 .w: xor a
   ld [hl+],a
   ld a,h
-  cp $df
+  cp $e0
   jr nz,.w
   ld a,$91
   ldh [$ff40],a
   ld a,$fc
   ldh [$ff47],a
-  ld a,[$dfef]
+  ld a,e
   jp GAMESTART
+clear_high:
+  ld c,$80
+  xor a
+.h: ldh [c],a
+  inc c
+  bit 7,c
+  jr nz,.h
+  ret
 IMAGES: db IMG0,IMG1,IMG2,IMG3
 NOCOLOR:                          ; a Game Boy without color: say so and stop
   ldh a,[$ff44]
@@ -144,74 +161,69 @@ NOCOLOR:                          ; a Game Boy without color: say so and stop
 CODE:
 LOAD "wram",WRAM0[$c100]
 main:
+  ld sp,STACK
   xor a
   ld [CUR],a
   ld [KEYS],a
   ld [BUF],a
   ld [TICK],a
-  ld [SPLIT],a
   ldh [$ff42],a
   ldh [$ff43],a
-  call vblank
-  ld a,$80                        ; white until the splash is ready
-  ldh [$ff68],a
-  ld b,64
-  ld a,$ff
-.p: ldh [$ff69],a
-  dec b
-  jr nz,.p
+  dec a
+  ld [PLAYS],a                    ; none
+  call sync
+  call white
+  ld a,PIX
+  call map_bank
   xor a
-  call show
-  ld hl,$5700+48
-  ld de,TOP
-  ld b,32                         ; both pairs are next to each other in the bank and here
-.q: ld a,[hl+]
-  ld [de],a
-  inc de
-  dec b
-  jr nz,.q
-  ld hl,$5000+15*32
-  ld de,LINE
-  ld b,20
-.l: ld a,[hl+]
-  ld [de],a
-  inc de
-  dec b
-  jr nz,.l
+  call play
+  ld d,HIGH(TITLE_TILES)          ; the title screen fills both halves of video RAM
+  xor a
+  call tiles
+  ld d,HIGH(TITLE_TILES)+$10
   ld a,1
-  ld [SPLIT],a
-wait:
-  call frame
-  and $09
-  jr nz,menu
+  call tiles
+  xor a                           ; one map with the prompt, one without it
+  ld h,$98
+  ld de,TITLE_MAP
+  call map
+  ld a,1
+  ld h,$98
+  ld de,TITLE_ATTRIBUTES
+  call map
+  xor a
+  ld h,$9c
+  ld de,TITLE_BLANK
+  call map
+  ld a,1
+  ld h,$9c
+  ld de,TITLE_ATTRIBUTES
+  call map
+title:
+  call vblank
   ld hl,TICK
-  inc [hl]
   ld a,[hl]
-  cp 30
-  jr z,.off
+  inc a
   cp 60
-  jr nz,wait
-  ld [hl],0
+  jr c,.t
+  xor a
+.t: ld [hl],a
+  cp 30
+  ld a,$91
+  jr c,.on
+  ld a,$99
+.on: ldh [$ff40],a
+  call title_frame
+  call keys
+  and $09
+  jr z,title
   call vblank
-  ld de,LINE
-  ld hl,$9800+15*32
-  ld b,20
-.on: ld a,[de]
-  inc de
-  ld [hl+],a
-  dec b
-  jr nz,.on
-  jr wait
-.off:
-  call vblank
-  ld hl,$9800+15*32
-  ld b,20
-  ld a,[LINE]                     ; its first cell is empty
-.of: ld [hl+],a
-  dec b
-  jr nz,.of
-  jr wait
+  call white
 menu:
+  ld a,[CUR]
+  ld hl,PLAYS
+  cp [hl]
+  call nz,play
   ld a,[CUR]
   inc a
   call show
@@ -347,6 +359,7 @@ SLOTS: db $bd,$bd,$bf,$be
   assert LOW(SLOTS) < 252
 frame:                            ; one frame, then A = keys newly pressed
   call vblank
+keys:
   ld a,$20
   ldh [$ff00],a
   ldh a,[$ff00]
@@ -376,67 +389,160 @@ frame:                            ; one frame, then A = keys newly pressed
   ld [KEYS],a
   ld a,c
   ret
-vblank:                           ; wait for the next one; on the splash, change two palettes on the way
-  ld a,[SPLIT]
-  and a
-  jr z,.end
-.a: ldh a,[$ff44]
-  cp 70
-  jr nz,.a
-  ld a,$b0
-  ldh [$ff68],a
-  ld hl,LOW2
-  ld c,$69
-.b: ldh a,[$ff44]
-  cp 71
-  jr nz,.b
-.m: ldh a,[$ff41]                 ; the drawing part of line 71, then its end
-  and 3
-  cp 3
-  jr nz,.m
-.h: ldh a,[$ff41]
-  and 3
-  jr nz,.h
-  REPT 16
-  ld a,[hl+]
-  ldh [c],a
-  ENDR
-.end: ldh a,[$ff44]
+vblank:                           ; the music's next step, then wait for the vertical blank
+  ld a,[PLAYS]
+  call driver
+  inc hl
+  inc hl
+  call sound
+sync:
+  ldh a,[$ff44]
   cp 144
-  jr z,.end
+  jr z,sync
 .w: ldh a,[$ff44]
   cp 144
   jr nz,.w
-  ld a,[SPLIT]
-  and a
-  ret z
-  ld a,$b0
+  ret
+; A = game. Starts the music of its title screen.
+play:
+  ld [PLAYS],a
+  xor a
+  ldh [$ff26],a
+  ld hl,$de00                     ; the sound code's memory in all four games is here and in high RAM
+.w: xor a
+  ld [hl+],a
+  ld a,h
+  cp $e0
+  jr nz,.w
+  ld c,$80
+  xor a
+.h: ldh [c],a
+  inc c
+  bit 7,c
+  jr nz,.h
+  ld hl,REGISTERS
+.r: ld a,[hl+]
+  ld c,a
+  ld a,[hl+]
+  ldh [c],a
+  ld a,c
+  cp $1a
+  jr nz,.r
+  ld a,[PLAYS]
+  call driver
+  push hl
+  call sound
+  pop hl
+  ld bc,4
+  add hl,bc
+  ld a,[hl+]
+  ld d,[hl]
+  inc hl
+  ld e,a
+  ld a,[hl]
+  ld [de],a
+  ret
+REGISTERS: db $26,$8f,$24,$77,$25,$ff,$10,$08,$11,$80,$1a,$80       ; what TaleSpin sets outside its sound code
+; A = game. Maps its sound code's bank, and HL = its row behind the bank.
+driver:
+  ld c,a
+  add a
+  add a
+  add a
+  ld c,a
+  ld b,0
+  ld hl,DRIVERS
+  add hl,bc
+  ld a,[hl+]
+  ld [$2000],a
+  ret
+sound:                            ; call the address at HL, then map the bank from before
+  ld a,[hl+]
+  ld h,[hl]
+  ld l,a
+  call .hl
+  ld a,[BANKED]
+  jr map_bank.now
+.hl: jp hl
+map_bank:
+  ld [BANKED],a
+.now: ld [$2000],a
+  ret
+; For each game: the bank of its sound code, the routines that start it and that play a frame, and where to write which song number
+DRIVERS:
+  db $02
+  dw $402f,$4029,$ffa9
+  db $48
+  db $13
+  dw $4000,$4003,$ff8f
+  db $01
+  db $25
+  dw $4000,$4003,$dfe0
+  db $01
+  db $1b
+  dw $4000,$4003,$ff8f
+  db $01
+white:                            ; all background palettes, in the vertical blank
+  ld a,$80
   ldh [$ff68],a
-  ld hl,TOP
-  ld b,16
-.t: ld a,[hl+]
-  ldh [$ff69],a
+  ld b,64
+  ld a,$ff
+.p: ldh [$ff69],a
   dec b
-  jr nz,.t
+  jr nz,.p
+  ret
+; Show the title screen's colors during a frame, from the start of the vertical blank up to line MOVING (hicolor.py). At double speed, a
+; line leaves 142 cycles between two times that the LCD reads the palettes, and four of them take 112. They have to stay in step with
+; the lines, so interrupts stay off, and halt waits for each horizontal blank.
+title_frame:
+  ld [RETURN],sp
+  ld sp,TITLE_COLORS
+  ld hl,$ff69
+  ld a,$80                        ; all eight palettes for the first line
+  ldh [$ff68],a
+  ld b,32
+.first:
+  pop de
+  ld [hl],e
+  ld [hl],d
+  dec b
+  jr nz,.first
+  ld a,$80|32                     ; from here on, the address goes round: 4-7, 0-3, and so on
+  ldh [$ff68],a
+  ld a,%00001000                  ; horizontal blank
+  ldh [$ff41],a
+  ld a,%00000010
+  ldh [$ffff],a
+  ld b,MOVING
+  xor a
+  ldh [$ff0f],a
+.line:
+  halt
+  nop
+  ldh [$ff0f],a
+REPT 16
+  pop de
+  ld [hl],e
+  ld [hl],d
+ENDR
+  dec b
+  jr nz,.line
+  ldh [$ffff],a
+  ldh [$ff41],a
+  ldh [$ff0f],a
+  ld a,[RETURN]
+  ld l,a
+  ld a,[RETURN+1]
+  ld h,a
+  ld sp,hl
   ret
 ; A = picture. Loads it in five frames and shows it in the sixth.
 show:
   add PIX
-  ld [$2000],a
+  call map_bank
+  ld d,$40
   ld a,[BUF]
-  ldh [$ff4f],a
-  ld de,$4000                     ; tiles: 256 in three frames
-  ld h,$80
-  ld b,96
-  call dma
-  ld de,$4600
-  ld h,$86
-  ld b,96
-  call dma
-  ld de,$4c00
-  ld h,$8c
-  ld b,64
-  call dma
+  call tiles
   ld a,[BUF]                      ; the map, then its attributes
   add a
   add a
@@ -444,25 +550,17 @@ show:
   ld h,a
   push hl
   xor a
-  ldh [$ff4f],a
   ld de,$5000
-  ld b,36
-  call dma
+  call map
   pop hl
-  ld a,1
-  ldh [$ff4f],a
   ld de,$5240
   ld a,[BUF]
   and a
   jr z,.a
   ld de,$5480
-.a: ld b,36
-  call dma
-  xor a
-  ldh [$ff4f],a
+.a: ld a,1
+  call map
   call vblank
-  xor a
-  ld [SPLIT],a
   ld a,$80
   ldh [$ff68],a
   ld hl,$5700
@@ -481,11 +579,38 @@ show:
   or $91
   ldh [$ff40],a
   ret
+tiles:                            ; 256 tiles from D00 to bank A of video RAM, in three frames
+  ldh [$ff4f],a
+  ld e,0
+  ld h,$80
+  ld b,96
+  call dma
+  ld a,d
+  add 6
+  ld d,a
+  ld h,$86
+  ld b,96
+  call dma
+  ld a,d
+  add 6
+  ld d,a
+  ld h,$8c
+  ld b,64
+  jr dma
+map:                              ; a map from DE to H00 in bank A
+  ldh [$ff4f],a
+  ld b,36
+  call dma
+  xor a
+  ldh [$ff4f],a
+  ret
 dma:                              ; DE to H00 in video RAM, B blocks of 16 bytes, in the next vertical blank
   push hl
+  push de
   push bc
   call vblank
   pop bc
+  pop de
   pop hl
   ld a,d
   ldh [$ff51],a

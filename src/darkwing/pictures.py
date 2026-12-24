@@ -1,4 +1,5 @@
-"""Darkwing Duck's title and the portrait of the opening in the colors of the NES version. Every pixel gets the name of a color first."""
+"""Darkwing Duck's title, the portrait of the opening and the television in the colors of the NES version. Every pixel
+gets the name of a color first."""
 import numpy as np
 
 from darkwing.screens import PORTRAIT_BARS
@@ -8,7 +9,9 @@ from tools import box, flood
 
 COLORS = {
     "black": "000000", "red": "C82C00", "salmon": "FF7858", "orange": "FA9E00", "purple": "8A14FF", "lilac": "C860FF", "peach": "FFCB9B",
-    "white": "FFFFFF", "pink": "FF60FF", "green": "28F080", "indigo": "5000B0", "blue": "001CB0", "gray 2": "606060", "gray 1": "A8A8A8"}
+    "white": "FFFFFF", "pink": "FF60FF", "green": "28F080", "indigo": "5000B0", "blue": "001CB0", "gray 2": "606060", "gray 1": "A8A8A8",
+    "violet": "8A14FF", "rose": "FFC6C3", "brown": "9D5400", "steel": "606880", "silver": "B0B8C8", "comb": "D82018", "blade": "A0B0C8",
+    "dim": "585858"}
 DARK, MIDDLE, BRIGHT, LIGHT = range(4)          # tile values
 
 
@@ -21,14 +24,21 @@ TITLE_PALETTES = palettes(
     D="black, purple, orange, white", P="black, purple, pink, salmon", Q="black, purple, pink, orange", G="black, purple, green, orange")
 PORTRAIT_PALETTES = palettes(
     H="black, blue, gray 2, gray 1", D="black, purple, orange, white", G="black, purple, green, white", I="black, indigo, purple, white")
+# T is for the text and R for the comb of the villain who talks in the ending. His picture keeps its tiles.
+TELEVISION_PALETTES = palettes(
+    T="black, dim, gray 1, white", F="black, orange, rose, white", W="black, violet, orange, rose", R="black, comb, blade, white",
+    G="black, steel, silver, white", B="black, orange, silver, white", S="black, brown, orange, white")
 
 TITLE_SETS, TITLE_LAYOUT, SKY_TILE = (0xAA, 0xE3, 0xE4, 0xE5), 0x1FCDA, 0x01
 PORTRAIT_SETS, BAR_TILE = (PORTRAIT_BARS, 0xE9, 0xEC, 0xED), 0x02
 PORTRAIT_PARTS = {(4, 6): 0x1FC40, (4, 2): 0x1FCB0}         # (row, column): where the layout is
-# Tiles of the title that must not take the nearest palette
+TELEVISION_SETS, TELEVISION_LAYOUT = (0xE9, 0xC2, 0xE8, 0xE7), 0x1721E
+# The first and last column of the beak on the television, from row 50
+BEAK_TOP, BEAK_LEFT, BEAK_RIGHT = 50, "84 83 82 82 80 80 80 80 80 80 80 80 80 80", "86 87 88 89 89 89 89 88 88 87 86 87 87 85"
+# Tiles that must not take the nearest palette
 WANTED = {
     (0xE5, 0x31): "S", (0xE5, 0x27): "Q", (0xE5, 0x36): "P", **{(0xE5, tile): "L" for tile in range(0x1A, 0x25)}, (0xE3, 0x20): "L",
-    (0xE3, 0x21): "L", (0xE3, 0x22): "O"}
+    (0xE3, 0x21): "L", (0xE3, 0x22): "O", (0xE8, 0x37): "B", (0xE8, 0x1F): "B"}
 # The first and last column of Darkwing on the title, from row 74
 FIGURE_TOP = 74
 FIGURE_LEFT = """18 17 17 7 6 6 7 8 11 14 13 12 13 15 17 18 18 18 15 14 13 12 11 10 9 9 10 11 12 14 14 14 16 17 17 17 16 16 15 15 14 9 8 8 8 9"""
@@ -128,10 +138,39 @@ def portrait(rom):
     return screen, target
 
 
+def television(rom):
+    layout = np.zeros((18, 20), np.uint8)
+    stored = stored_layout(rom, TELEVISION_LAYOUT)
+    layout[:len(stored)] = stored
+    screen = Screen(rom, layout, TELEVISION_SETS)
+    shade = screen.pixels
+    target = np.array(["black", "steel", "silver", "white"], object)[shade]
+
+    def paint(area, color, *shades):
+        target[area & np.isin(shade, shades) if shades else area] = color
+
+    # The set, its feet and the wall behind it
+    glass, front = box(48, 16, 111, 79), box(32, 0, 127, 95)
+    paint(front & ~glass, "orange", MIDDLE)
+    paint(front & ~glass, "rose", BRIGHT)
+    paint(~front, "violet", MIDDLE)
+    paint(~front, "rose", BRIGHT)
+    paint(box(0, 97, 159, 97), "orange", BRIGHT)
+    # The beak with its mouth, and the suit with its tie
+    for y, (left, right) in enumerate(zip(BEAK_LEFT.split(), BEAK_RIGHT.split()), BEAK_TOP):
+        paint(box(int(left), y, int(right), y), "orange", MIDDLE, BRIGHT)
+    paint(box(80, 57, 88, 60), "black", MIDDLE)
+    suit = box(48, 72, 111, 79) | box(64, 64, 71, 71)
+    paint(suit, "brown", BRIGHT)
+    paint(suit, "black", MIDDLE)
+    paint(box(83, 72, 88, 79), "orange", MIDDLE)
+    return screen, target
+
+
 def recolored(rom):
-    """[({(set, tile): letter}, {(set, tile): pixels}, palettes)] of both pictures"""
+    """[({(set, tile): letter}, {(set, tile): pixels}, palettes)] of the pictures"""
     result = []
-    for picture, palettes in ((title, TITLE_PALETTES), (portrait, PORTRAIT_PALETTES)):
+    for picture, palettes in ((title, TITLE_PALETTES), (portrait, PORTRAIT_PALETTES), (television, TELEVISION_PALETTES)):
         screen, target = picture(rom)
         chosen, tiles = match_palettes(target, screen.keys(), palettes, COLORS, WANTED)
         result.append((chosen, tiles, palettes))

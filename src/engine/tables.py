@@ -10,9 +10,10 @@ def palette_bytes(palettes):
     return words(color_word(color) for palette in palettes for color in palette)
 
 
-def pack(rows, redrawn, scene_of, scenes, overlays):
+def pack(rows, redrawn, scene_of, scenes, overlays, behind=()):
     """rows: {set: the palette numbers of its 64 tiles}. redrawn: {set: [(tile, pixels)]}. scene_of: {set: the scene that it is
-    loaded for}. scenes: the bytes of the palettes. overlays: [(address, pixels)] of the tiles for second sprites."""
+    loaded for}. scenes: the bytes of the palettes. overlays: [(address, pixels)] of the tiles for second sprites.
+    behind: the pixels of the tiles behind the portraits."""
     names, redrawn_sets = sorted(rows), sorted(redrawn)
     row_of, redrawn_of, scene_index = [0xFF] * 256, [0] * 256, [0xFF] * 256
     for number, name in enumerate(names):
@@ -29,7 +30,7 @@ def pack(rows, redrawn, scene_of, scenes, overlays):
     text += "  ds align[8]\nT_PAL:\n" + "".join(db(scene) for scene in scenes)
     # Second sprites use the third color only, so one of the two bit planes is enough.
     text += "T_OV:\n" + "".join(db(address.to_bytes(2, "big") + encode_tile(pixels)[1::2]) for address, pixels in overlays)
-    return text + "  db 0\nT_END:\n"
+    return text + "  db 0\n" + "".join(db(encode_tile(pixels)) for pixels in behind) + "T_END:\n"
 
 
 def overlay_tile(mask):

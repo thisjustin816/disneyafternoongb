@@ -6,9 +6,11 @@
 | --- | --- |
 | `$00`-`$03` | DuckTales, with the interrupt vectors and the loader in the free part of bank 0 |
 | `$04` | Menu |
-| `$05`-`$09` | Pictures of the splash and the menu |
+| `$05` | Title screen |
+| `$06`-`$09` | Pictures of the menu |
 | `$10`-`$17`, `$18`-`$1F`, `$20`-`$27` | DuckTales 2, Darkwing Duck, TaleSpin |
 | `$28`-`$2D` | The RAM images of those three games, two banks each |
+| `$2E` | TaleSpin's first bank as it was, for reads past the end of its tables |
 | `$30`-`$33` | Color code and tables for each game |
 | `$34`-`$47` | Pictures of the questions about a save, five for each game |
 
@@ -25,6 +27,12 @@ Every game expects its own first 16 KiB at `$0000`, but a mapper only switches t
 `src/relocate.py` does this, with `src/codemap.py` to tell code from data and `src/sm83.py` to read and write instructions. Each game's `relocation.py` lists what the code alone does not show: entry points that are only reached through tables, numbers that are addresses, and the formats of its script commands. The build stops if an instruction it does not expect turns up in the places that it changes.
 
 DuckTales 2 and Darkwing Duck share an engine with a script interpreter. The interpreter goes in the second RAM bank and the rest of the engine in the first. Short stubs in work RAM switch between the two (`src/engine/hooks.py`).
+
+## Title screen and menu
+
+The title screen has close to a thousand colors. `src/menu/hicolor.py` picks four palettes for each line, and `title_frame` in `src/menu/menu.asm` writes them while the screen is drawn. The last 24 lines keep their colors, which leaves time for the music. `src/menu/title.png` is the picture.
+
+The music is the games' own. All four sound drivers keep their variables at the end of work RAM and in high RAM, and none needs anything from its game's first bank, so the menu maps a driver's bank and calls it once a frame. The title screen plays DuckTales, and the menu plays the title music of the selected game. Before a game starts, the menu puts memory and the sound registers back to what the game expects at power-on.
 
 ## Color
 

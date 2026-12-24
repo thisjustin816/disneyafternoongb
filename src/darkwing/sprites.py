@@ -5,6 +5,7 @@ palette with orange for white. A tile with both beak and glove is drawn twice: t
 is in video bank 1."""
 import numpy as np
 
+from darkwing import portraits
 from engine.graphics import SET_TILES, tile_set
 from engine.tables import overlay_tile
 from tools import BLACK, WHITE, letters, points, ranges
@@ -13,12 +14,10 @@ from tools import BLACK, WHITE, letters, points, ranges
 PALETTES = {
     "D": [BLACK, "9030FF", WHITE], "O": [BLACK, "F89000", WHITE], "G": [BLACK, "18A000", "F0FFC0"], "K": [BLACK, "B05800", "FFD8A0"],
     "M": [BLACK, "8088A0", WHITE], "B": [BLACK, "2868F8", WHITE], "R": [BLACK, "E02020", WHITE], "N": [BLACK, "9030FF", "F89000"]}
-# On the map two portraits need three colors each.
-ON_MAP = {"R": ["D01850", "F89000", WHITE], "N": ["8A28FF", "F89000", WHITE]}
 ORDER = list(PALETTES)
 
-DARKWING, DARKWING_MORE, OPENING, PORTRAITS, OPENING_2, OPENING_3 = 0x80, 0x81, 0x82, 0xA3, 0xAA, 0xAB
-TILES_AT = {DARKWING: 0x8000, DARKWING_MORE: 0x8400, OPENING: 0x8800, OPENING_2: 0x8800}
+DARKWING, DARKWING_MORE, OPENING, PORTRAITS, OPENING_2, OPENING_3 = 0x80, 0x81, 0x82, portraits.SPRITE_SET, 0xAA, 0xAB
+TILES_AT = {DARKWING: 0x8000, DARKWING_MORE: 0x8400, OPENING: 0x8800, OPENING_2: 0x8800, OPENING_3: 0x8400}
 WHITE_VALUE = 3
 
 ORANGE_TILES = {
@@ -28,12 +27,8 @@ ORANGE_TILES = {
 BEAK = {
     (DARKWING, 0x2B): "0-4:0-7", (DARKWING_MORE, 0x00): "0-2:0-7", (DARKWING_MORE, 0x08): "0-2:0-7", (DARKWING_MORE, 0x17): "0-1:0-7",
     (DARKWING_MORE, 0x1E): "0-3:0-7", (OPENING, 0x05): "2:3-7 3:4", (OPENING, 0x1B): "4:4-7 5:3-4", (OPENING, 0x1D): "3:0",
-    (OPENING, 0x17): "5-7:0-7", (OPENING_2, 0x0C): "0:0-7", (OPENING_2, 0x0A): "0:5-7"}
-
-# Both portraits: the tiles by row, and the new value for each old one. The beak of the second one is orange where it was not dark.
-PORTRAIT_TILES = {"R": [[0x27, 0x29, 0x2B], [0x2C, 0x2E, 0x30], [0x2D, 0x2F, 0x31]], "N": [[0x20, 0x22, 0x24], [0x21, 0x23, 0x25], [0x26, 0x28, 0x2A]]}
-PORTRAIT_VALUES = {"R": [1, 0, 2, 3], "N": [1, 0, 1, 3]}
-PORTRAIT_BEAK = "10:8-14 11:6-14 12:10-13"
+    (OPENING, 0x17): "5-7:0-7", (OPENING_2, 0x0C): "0:0-7", (OPENING_2, 0x0A): "0:5-7", (OPENING_3, 0x01): "1:7",
+    (OPENING_3, 0x03): "1:0-2"}
 
 
 def set_letters():
@@ -59,7 +54,7 @@ def set_letters():
         0x8E: tiles("M", G="00-05", R="06-11", O="12-1a", K="1b-1d"),
         0x8F: tiles("K", O="0a-2f", M="30-3f"),
         0xA0: tiles("K", R="1c-24", B="30-34 37-3f", O="35 36"),
-        0xA1: tiles("B", M="16-19", O="1a-1f"),
+        0xA1: tiles("B", M="16-19", O="1a-1d"),
         0xA2: tiles("B", O="2d-35", K="36-39", G="3a-3f"),
         0xA3: tiles("G", O="12 13 1e 1f", D="20-3f"),
         0xA4: tiles("K", O="20-25", D="26-30"),
@@ -69,9 +64,8 @@ def set_letters():
     for number, text in ORANGE_TILES.items():
         for tile in ranges(text):
             result[number][tile] = "N"
-    for letter, rows in PORTRAIT_TILES.items():
-        for tile in sum(rows, []):
-            result[PORTRAITS][tile] = letter
+    for tile, letter in portraits.letters().items():
+        result[PORTRAITS][tile] = letter
     return result
 
 
@@ -97,20 +91,3 @@ def palette_numbers(rom):
 def second_tiles(rom):
     """[(address, pixels)] in video bank 1"""
     return [(TILES_AT[number] + 16 * tile, overlay_tile(mask)) for (number, tile), mask in second(rom).items()]
-
-
-def portraits(rom):
-    """{tile: pixels} of the two portraits on the map. The background's gray showed through both. Each now has black behind it and three
-    colors of its own. More sprites would not fit: the map already uses all 40."""
-    tiles, result = tile_set(rom, PORTRAITS), {}
-    for letter, rows in PORTRAIT_TILES.items():
-        old = np.block([[tiles[tile] for tile in row] for row in rows])
-        pixels = np.array(PORTRAIT_VALUES[letter])[old]
-        if letter == "N":
-            for point in points(PORTRAIT_BEAK):
-                if old[point] > 1:
-                    pixels[point] = 2
-        for y, row in enumerate(rows):
-            for x, tile in enumerate(row):
-                result[tile] = pixels[y * 8:y * 8 + 8, x * 8:x * 8 + 8]
-    return result

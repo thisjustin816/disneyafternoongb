@@ -12,6 +12,7 @@ from tools import BANK, HERE
 import cartridge
 import darkwing.colors
 import darkwing.corrections
+import darkwing.portraits
 import darkwing.relocation
 import ducktales.colors
 import ducktales.hooks
@@ -20,7 +21,7 @@ import ducktales2.relocation
 import talespin.colors
 import talespin.levels
 import talespin.relocation
-from menu import message, pictures
+from menu import hicolor, message, pictures
 from relocate import Game
 from rgbds import assemble
 
@@ -47,9 +48,9 @@ class ColorCode:
         self.bank = bytes(bank)
 
 
-MENU_BANK, PICTURE_BANK = 4, 5                 # the splash, and behind it the pictures in the menu's order
+MENU_BANK, PICTURE_BANK = 4, 5                 # the title screen, and behind it the pictures in the menu's order
 QUESTION_BANK = 0x34
-PICTURES = "splash", "ducktales", "ducktales2", "talespin", "darkwing"
+PICTURES = "title", "ducktales", "ducktales2", "talespin", "darkwing"
 COLOR_BANKS = {"ducktales2": 0x30, "darkwing": 0x31, "talespin": 0x32, "ducktales": 0x33}
 IMAGE_BANKS = {"ducktales2": 0x28, "darkwing": 0x2A, "talespin": 0x2C}
 COLOR_BANK_OFFSET = 0x1C                        # the loader finds a color bank at half the image bank's number plus this
@@ -76,8 +77,10 @@ def build_ducktales2(rom):
 def build_darkwing(rom):
     game = Game(rom, darkwing.relocation.plan())
     darkwing.corrections.write(game.banks)
+    darkwing.portraits.write_layout(game.banks)
     constants = color_constants(
-        "darkwing", darkwing.relocation, game, "w_0228", CURSET=0xFF99, LIST_END=0xFF9A, PCNT=0xC99A, PSRC=0xC99B, PDST=0xC99C)
+        "darkwing", darkwing.relocation, game, "w_0228", CURSET=0xFF99, LIST_END=0xFF9A, PCNT=0xC99A, PSRC=0xC99B, PDST=0xC99C,
+        MODE=0xC0A0, PORTRAIT_MODE=darkwing.portraits.MODE, PORTRAIT_TILES=darkwing.portraits.TILES, PORTRAIT_ATTRIBUTE=darkwing.portraits.ATTRIBUTE)
     code = ColorCode("darkwing", SHARED_ENGINE, constants, darkwing.colors.tables(rom), include=["darkwing"])
     return game, code, cartridge.ram_image(game, "vblank", "w_0228")
 
@@ -108,7 +111,9 @@ RELOCATED = {"ducktales2": build_ducktales2, "darkwing": build_darkwing, "talesp
 def menu_bank(launch, first_game):
     """launch: the loader's address. first_game: the DuckTales ROM."""
     images = [IMAGE_BANKS.get(name, 0) for name in PICTURES[1:]]
-    constants = {"GAMESTART": launch, "PIX": PICTURE_BANK, "ASK": QUESTION_BANK} | {f"IMG{number}": bank for number, bank in enumerate(images)}
+    constants = {"GAMESTART": launch, "PIX": PICTURE_BANK, "ASK": QUESTION_BANK, "MOVING": hicolor.MOVING}
+    constants |= {f"IMG{number}": bank for number, bank in enumerate(images)}
+    constants |= {name: BANK + place for name, place in pictures.TITLE.items()}
     text = "".join(f"DEF {key} EQU {value}\n" for key, value in constants.items())
     text += (HERE / "menu/menu.asm").read_text() + message.tables(first_game)
     return assemble(WORK, "menu", text, pad="0x00")[0][BANK:2 * BANK].ljust(BANK, b"\0")
@@ -134,14 +139,15 @@ def build(roms):
         for half, data in enumerate(image):
             put(IMAGE_BANKS[name] + half, data)
         put(COLOR_BANKS[name], code.bank)
+    put(talespin.relocation.ORIGINAL_BANK, roms["talespin"][:BANK])
     labels = cartridge.write_fixed_bank(result, MENU_BANK, COLOR_BANKS["ducktales"], COLOR_BANK_OFFSET)
     put(MENU_BANK, menu_bank(labels["launch"], roms["ducktales"]))
-    for number, name in enumerate(PICTURES):
+    put(PICTURE_BANK, pictures.title_bank())
+    for number, name in enumerate(PICTURES[1:], 1):
         picture = pictures.read_picture(name)
-        put(PICTURE_BANK + number, pictures.bank(picture, split=number == 0))
-        if number:
-            for place, (lines, marked) in enumerate(pictures.QUESTIONS, QUESTION_BANK + len(pictures.QUESTIONS) * (number - 1)):
-                put(place, pictures.bank(pictures.question(picture, number, lines, marked)))
+        put(PICTURE_BANK + number, pictures.bank(picture))
+        for place, (lines, marked) in enumerate(pictures.QUESTIONS, QUESTION_BANK + len(pictures.QUESTIONS) * (number - 1)):
+            put(place, pictures.bank(pictures.question(picture, number, lines, marked)))
     cartridge.write_header(result, *HEADER)
     return bytes(result)
 

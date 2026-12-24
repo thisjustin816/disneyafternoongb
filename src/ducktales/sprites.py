@@ -75,10 +75,10 @@ LETTERS = {
         M M O M M K K K
         M M B B K K K K
         M M B B K K K K
-        K K K K K K K K
-        O O O K K K K K
-        O O O K K K K K
-        O O O K K K K K"""),
+        K K K O K K K K
+        O O O O O O O O
+        O O O O K K K K
+        O O O O K K K K"""),
     0x37: grid("""
         B B B O O O B B
         B B B B B B O O

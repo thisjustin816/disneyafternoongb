@@ -271,6 +271,11 @@ screen_on:
   push bc
   push de
   push hl
+  IF DEF(PORTRAIT_MODE)
+  ld a,[MODE]
+  cp PORTRAIT_MODE
+  call z,portraits
+  ENDC
   ld hl,$9800
   ld d,HIGH(BGT)
   ld c,$4f
@@ -295,6 +300,20 @@ screen_on:
   pop de
   pop bc
   ret
+  IF DEF(PORTRAIT_MODE)
+; what is behind the portraits has its tiles in video bank 1, and a palette for each portrait
+portraits:
+  ld hl,BGT+PORTRAIT_TILES
+  ld a,PORTRAIT_ATTRIBUTE
+.p: ld b,9
+.c: ld [hl+],a
+  dec b
+  jr nz,.c
+  inc a
+  cp PORTRAIT_ATTRIBUTE+2
+  jr nz,.p
+  ret
+  ENDC
 ; b = the shades the game asked for. With the background switched off, a Game Boy shows shade 0 everywhere.
 shades:
   ldh a,[$ff47]
@@ -415,7 +434,7 @@ boot:
   inc e
   jr nz,.o
   ld [$4000],a
-  inc a                           ; the second sprites' tiles are always in video bank 1
+  inc a                           ; the tiles in video bank 1 never change
   ldh [$ff4f],a
   ld hl,T_OV
 .v: ld a,[hl+]
@@ -434,5 +453,17 @@ boot:
   dec b
   jr nz,.w
   jr .v
-.x: ldh [$ff4f],a
+.x:
+  IF DEF(PORTRAIT_MODE)
+  ld de,$9000+16*PORTRAIT_TILES
+  ld bc,16*18
+.f: ld a,[hl+]
+  ld [de],a
+  inc de
+  dec bc
+  ld a,b
+  or c
+  jr nz,.f
+  ENDC
+  ldh [$ff4f],a
   ret

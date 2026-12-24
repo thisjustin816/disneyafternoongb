@@ -9,7 +9,7 @@ Four Game Boy games in one Game Boy Color ROM, all in full color and with saves:
 
 **[Make the ROM in the browser](https://thisjustin816.github.io/disneyafternoongb/)** from the four original ROMs. The files stay on the device.
 
-The menu shows a picture for each game. Up, Down or Select changes the game, and A or Start starts it. To change games, turn the power off and on.
+The title screen is a new drawing of the collection's logo and plays the DuckTales music. The menu shows a picture for each game and plays its title music. Up, Down or Select changes the game, and A or Start starts it. To change games, turn the power off and on.
 
 ## What's added
 
@@ -22,7 +22,7 @@ The games play as before, with less slowdown.
 
 A Game Boy Color, or an emulator or console that runs its games. A Game Boy without color shows a message instead. A cartridge needs MBC5, 2 MiB of ROM and 32 KiB of battery-backed RAM.
 
-The tests ran in SameBoy, an emulator. Nothing has been tested on real hardware.
+Most testing was in emulators, SameBoy above all. The cartridge also runs on a ModRetro Chromatic.
 
 ## Build it
 

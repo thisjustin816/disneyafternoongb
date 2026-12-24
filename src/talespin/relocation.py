@@ -3,9 +3,15 @@
 Its code all fits in the first half, so the second half holds data only, which the code reads from a copy in work RAM."""
 import codemap
 from relocate import FIRST, SAME, WORK, Plan
-from tools import lines, ranges, spans, word
+from tools import BANK, lines, ranges, spans, word
 
 ROM_BANK = 0x20
+# The game's fixed bank as it was. The levels are maps of numbered pages. Near a map's edge the game reads the number of a page that does
+# not exist, takes its address from past the end of the table and finds the tiles, and what is solid, anywhere in memory. It depends on
+# what that is: many objects go away only when they hit something. So it finds what it would find on its own cartridge: the fixed bank,
+# $ff where that cartridge has no RAM, and 0 in work RAM that the game leaves alone.
+ORIGINAL_BANK = 0x2E
+ZERO_BYTE, FF_BYTE = 0x0038, 0x01B5
 # The palette of each sprite tile, one page of work RAM, then of each background tile. The game's lists of objects start at $c14b and
 # have no limit. They are known to reach $c434.
 COLORS = 0xC600
@@ -14,7 +20,7 @@ COLORS = 0xC600
 ENTRIES = list(ranges("""
     034e 0358 0368 08f7 090f 0921 0971 097d 0986 098c 09bf 0a87 0a93 0a9d 0aa6 0adb 0afc 0b03 0b0d 0b19 0b25 0b2f 0b39 0b45 0b4c
     0b52 0b60 0b9b 0ba4 0bad 0bb5 0bbd 0bc5 0bcd 0bd6 0bdf 0be7 0c01 0c05 0c38 3454 3907 392b 3953 39e2 3a86 3b1d 4047 40a9 4115
-    418a 41d7 425a 42eb 4528 4543 4747 475a 4801 4862 4879 48a2 48c3 48d0 4995 49ab 49c3 49db 49f3 4a0b 4a4d 4a5a 4a6a 4a80 4ab0
+    418a 41d7 425a 42eb 4543 4747 475a 4801 4862 4879 48a2 48c3 48d0 4995 49ab 49c3 49db 49f3 4a0b 4a4d 4a5a 4a6a 4a80 4ab0
     4abb 4ad0 4ad8 4ae3 4afc 4afe 4b09 4b48 4b87 4bed 4c00 4c5e 4c7b 4c88 4cb3 4ce6 4cf3 4d40 4dab 4e0b 4f6e 4f93 4fb8 4fdd 5002
     5027 5039 504c 5112 5127 515d 518b 51a6 521e 534b 5362 55cf 55dc 55f1 5683 5fee 60b3 60e6 6104 610f 6128 612f 613c 6143 6162
     6186 618d 61a6 61b4 61c9 61dd 61fd 6204 6240 6247 6271 6284 628b 62a4 62c7 62d7 62e8 62ef 6305 630c 6322 6329 633d 6342 6352
@@ -30,12 +36,12 @@ ENTRIES = list(ranges("""
 
 # "ld bc/de/hl" with an address of the fixed bank. Others in that range load a number.
 POINTERS = set(ranges("""
-    01a2 01b0 0449 05eb 0958 09ba 114f 3cb2 3cf9 3d3b 3de9 3df4 3e5b 3e6b 3ec6 3ed1 3f8b 4007 4010 4019 4078 4081 4093 40dc 40e5
+    01a2 01b0 0449 05eb 0958 09ba 3cb2 3cf9 3d3b 3de9 3df4 3e5b 3e6b 3ec6 3ed1 3f8b 4007 4010 4019 4078 4081 4093 40dc 40e5
     4153 415c 41ac 41b5 41c7 41f9 4202 4211 4293 42a5 45fb 4635 4a8a 4a93 4a9c 4aa5 4ac3 4af1 4b0d 4be5 4bf8 4e04 4e35 4e41 4e51
     4e62 4e6e 4e7a 4e86 4e96 50b1 50c4 50d6 50e8 50f9 510a 5148 74bb 7576 7685"""))
 
 NOT_CODE = spans("""
-    0020-0028 0030-0040 11c3-11d0 11de-11eb 4b6f-4b71 4c6d-4c6e 52fb-5312 534d-534e 53fd-5414 630b-630c 6328-6329 6375-6376
+    0020-0028 0030-0040 11c3-11d0 11de-11eb 450b-4535 4b6f-4b71 4c6d-4c6e 52fb-5312 534d-534e 53fd-5414 630b-630c 6328-6329 6375-6376
     63fe-63ff 6524-6526 65d5-65d6 6641-6642 669a-669b 66b7-66b8 6786-6788 680a-680b 6a97-6a98 6ce5-6ce6 6ced-6cee 6ea4-6ea6
     6ecf-6ed0 6efc-6efe 6f7e-6f7f 714d-7154 7161-7168 71b9-71bb 73af-73b0 73b2-73b3 75d0-75d7 75de-75e5 764a-765b 7665-767a
     76a1-76c0""")
@@ -54,14 +60,37 @@ RECORD, PART = 11, 14
 # The game copies few bytes with an rst that DuckTales has other uses for. Calls of these take its place: {name: bytes}.
 COPIES = {"cp10": 10, "cp11": 11, "cp9": 9, "cp159": 0x9F, "cp57": 0x39, "cp5": 5, "cp4": 4, "cp8": 8, "cp7": 7}
 
+# "ldh a,[state]", "rst $08" and jumps to code that does that
+STATE_JUMPS = [bytes.fromhex(code) for code in ("f092cf", "c38674", "c38d74", "c39774")]
+
+
+def state_tables(rom):
+    """The tables of handlers, one for each state of an object: {address: its handlers}. Code loads one into hl and goes to rst $08."""
+    tables = {}
+    for at in range(0x4000, 0x7FF8):
+        table, after = word(rom, at + 1), rom[at + 3:at + 6]
+        if rom[at] != 0x21 or not 0x4000 <= table < 0x8000 or not (after[0] == 0xCF or after in STATE_JUMPS):
+            continue
+        handlers, end = [], 0x8000
+        while table + 2 * len(handlers) < end and 0x4000 <= word(rom, table + 2 * len(handlers)) < 0x8000:
+            handlers.append(word(rom, table + 2 * len(handlers)))
+            if handlers[-1] > table:
+                end = min(end, handlers[-1])
+        tables[table] = handlers
+    return tables
+
 
 def plan(rom):
     script_words = {at + 2 * number for at, length in SCRIPT_TABLES for number in range(length)}
     pointers = codemap.follow_commands(rom, [*(word(rom, at) for at in script_words), *SCRIPTS], OPERANDS)
     level_words = [at + RECORD + PART * part + field for at, parts in LEVELS for part in range(parts) for field in (2, 4)]
     level_words += [at + 7 for at, _ in LEVELS]
+    states = state_tables(rom)
+    tables = [(at, at + 2 * len(handlers)) for at, handlers in states.items()]
+    entries = [at for at in ENTRIES if not any(start <= at < end for start, end in tables)]
+    entries += [handler for handlers in states.values() for handler in handlers]
     return Plan(
-        rom_bank=ROM_BANK, rst={0x08: 0x08}, second_half=0x4000, entries=ENTRIES, pointers=POINTERS, data=NOT_CODE,
+        rom_bank=ROM_BANK, rst={0x08: 0x08}, second_half=0x4000, entries=entries, pointers=POINTERS, data=NOT_CODE + tables,
         tables=[(0x13C0, 7), (0x3663, 77), (0x0A3A, 30), *SCRIPT_TABLES, *((at, 1) for at in level_words)],
         script_words=script_words,
         script_pointers={at: found for at, found in pointers.items() if found[0] in "cphod" and 0x40 <= found[1] < 0x4000},
@@ -100,6 +129,8 @@ REPLACED = {
     0x0790: (0x0794, ["call cp0", "nop"]), 0x0B15: (0x0B18, ["call cp4"]), 0x0B21: (0x0B24, ["call cp8"]),
     0x0B2B: (0x0B2E, ["call cp4"]), 0x0B35: (0x0B38, ["call cp4"]), 0x0B41: (0x0B44, ["call cp7"]), 0x0C05: (0x0C09, ["jp an3", "nop"]),
     0x4256: (0x4259, ["call an1"]), 0x4605: (0x4609, ["call cp11", "nop"]), 0x4990: (0x4993, ["jp an2"]),
+    0x0C99: (0x0CA7, ["ld a,[$cd5b]", "ld e,a", "ld a,[$cd5c]", "ld d,a", "ld a,[$cd9c]", "call page_de"]),
+    0x0E9A: (0x0E9D, ["call page_hl"]), 0x1040: (0x1043, ["call page_de"]), 0x114F: (0x1152, ["call page_table"]),
     0x5D59: (0x5D5D, ["call cp8b", "nop"]), 0x74C2: (0x74C5, ["call cp4"]), 0x768C: (0x768F, ["call cp4"]),
 }
 
@@ -151,6 +182,49 @@ def code():
         "cp8b": (either, ["cp8b:", "ld bc,$0008", "jp copy"]),
         "cp32": (either, ["cp32:", "ld bc,$0020", "jp copy"]),
         "cp0": (either, ["cp0:", "ld de,$c107", "jp copy"]),
+        # Map bank a and leave hl at the byte it stands for on the original cartridge.
+        "page_hl": (either, lines(f"""page_hl:
+            push af
+            ld a,h
+            cp $40
+            jr c,.fixed
+            cp $a0
+            jr c,.there
+            cp $c0
+            jr c,.no_ram
+            cp ${COLORS >> 8:02x}
+            jr c,.there
+            sub $cd
+            cp $03
+            jr c,.there
+            ld hl,${BANK + ZERO_BYTE:04x}
+            jr .copy
+            .no_ram:
+            ld hl,${BANK + FF_BYTE:04x}
+            jr .copy
+            .fixed:
+            set 6,h
+            .copy:
+            pop af
+            ld a,${ORIGINAL_BANK - ROM_BANK:02x}
+            jp x_02c7
+            .there:
+            pop af
+            jp x_02c7""")),
+        "page_de": (either, lines("""page_de:
+            push hl
+            ld h,d
+            ld l,e
+            call page_hl
+            ld d,h
+            ld e,l
+            pop hl
+            ret""")),
+        "page_table": (either, lines(f"""page_table:
+            ld a,${ORIGINAL_BANK - ROM_BANK:02x}
+            call x_02c7
+            ld hl,${BANK + 0x1176:04x}
+            ret""")),
         "vblank": (WORK, lines(f"""vblank:
             push af
             push bc
