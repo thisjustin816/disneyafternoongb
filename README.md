@@ -9,7 +9,7 @@ Four Game Boy games in one Game Boy Color ROM, all in full color and with saves:
 
 **[Make the ROM in the browser](https://thisjustin816.github.io/disneyafternoongb/)** from the four original ROMs. The files stay on the device.
 
-The title screen is a new drawing of the collection's logo and plays the DuckTales music. The menu shows a picture for each game and plays its title music. Up, Down or Select changes the game, and A or Start starts it. To change games, turn the power off and on.
+The title screen shows the collection's logo and plays the DuckTales music. The menu shows a picture for each game and plays its title music. Up, Down or Select changes the game, and A or Start starts it. To change games, turn the power off and on.
 
 ## What's added
 
@@ -44,4 +44,4 @@ python3 src/converter.py ducktales.gb ducktales2.gb talespin.gb darkwing.gb
 
 ## Credits
 
-The games are by Capcom, for Disney. The menu uses the game logos from The Disney Afternoon Collection for PC. No ROMs are included. This is a fan project, not affiliated with Disney or Capcom.
+The games are by Capcom, for Disney. The title screen and the menu use the logos of The Disney Afternoon Collection and its games. No ROMs are included. This is a fan project, not affiliated with Disney or Capcom.

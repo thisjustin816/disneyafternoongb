@@ -30,7 +30,7 @@ DuckTales 2 and Darkwing Duck share an engine with a script interpreter. The int
 
 ## Title screen and menu
 
-The title screen has close to a thousand colors. `src/menu/hicolor.py` picks four palettes for each line, and `title_frame` in `src/menu/menu.asm` writes them while the screen is drawn. The last 24 lines keep their colors, which leaves time for the music. `src/menu/title.png` is the picture.
+The title screen has about 800 colors. `src/menu/hicolor.py` picks four palettes for each line, and `title_frame` in `src/menu/menu.asm` writes them while the screen is drawn. The last 24 lines keep their colors, which leaves time for the music. `src/menu/title.png` is the picture: the collection's logo, scaled down and retouched, on a drawn sky.
 
 The music is the games' own. All four sound drivers keep their variables at the end of work RAM and in high RAM, and none needs anything from its game's first bank, so the menu maps a driver's bank and calls it once a frame. The title screen plays DuckTales, and the menu plays the title music of the selected game. Before a game starts, the menu puts memory and the sound registers back to what the game expects at power-on.
 
