@@ -85,8 +85,7 @@ def tables(rom):
         if letter != "X":
             rows.setdefault(SHOP_ITEMS, [0] * SET_TILES)[tile] = list(SHOP).index(letter)
     # Sets that replace a part of a level's own
-    ship, scotland, scotland_2 = rows[levels.SHIP], rows[levels.SCOTLAND], rows[levels.SCOTLAND + 1]
-    rows[0xC3] = [0] * 48 + ship[2:18]
+    scotland, scotland_2 = rows[levels.SCOTLAND], rows[levels.SCOTLAND + 1]
     rows[0xCF] = scotland[0x20:0x40] + scotland[0x1C:0x3C]
     rows[LETTERS][0x1C:0x20] = scotland_2[0x28:0x2C]
     second, face, orange = sprites.scrooge(rom)

@@ -8,10 +8,11 @@ from engine.graphics import SET_TILES, tile_set
 from engine.tables import overlay_tile
 from tools import BLACK, WHITE, letters, points
 
-# Colors for tile values 1 to 3
+# Colors for tile values 1 to 3. The items and the bridge in the window sets are both background and characters, with one palette
+# number for both, so gold is the third palette here as it is there.
 PALETTES = {
-    "R": [BLACK, "D82000", WHITE], "O": [BLACK, "F89000", WHITE], "G": [BLACK, "18A000", "F0FFC0"], "K": [BLACK, "B05800", "FFD8A0"],
-    "M": [BLACK, "8088A0", WHITE], "B": [BLACK, "2868F8", WHITE], "P": [BLACK, "F07098", WHITE], "Y": [BLACK, "E8B000", "FFF8C0"]}
+    "R": [BLACK, "D82000", WHITE], "O": [BLACK, "F89000", WHITE], "Y": [BLACK, "E8B000", "FFF8C0"], "K": [BLACK, "B05800", "FFD8A0"],
+    "M": [BLACK, "8088A0", WHITE], "B": [BLACK, "2868F8", WHITE], "P": [BLACK, "F07098", WHITE], "G": [BLACK, "18A000", "F0FFC0"]}
 # A scene can use other colors for a letter.
 IN_SCENE = {4: {"P": [BLACK, "9038C8", WHITE]}, 8: {"P": [BLACK, "A8E0FF", WHITE]}}
 ORDER = list(PALETTES)
@@ -102,7 +103,7 @@ def set_letters(orange):
         0x80: tiles("R", O=orange[SCROOGE], M="2a 2c 35 36"),
         0x81: tiles("R", O=orange[SCROOGE_MORE], M="0b 0c 25 38 3d-3f", K="2e 2f 36", B="30 32-34 3a", Y="31 37 3b 3c", P="35"),
         0x82: tiles("K", G="11-1e 22-24 27-29", B="1f 20", R="21 25 26", O="2a-31", M="32-3f"),
-        0x83: tiles("G", K="00-10 2b", B="16 17 1b-1d", M="2e-3b", Y="3c 3d"),
+        0x83: tiles("G", K="00-10 2b", B="16 17 1b-1d", M="2e-3b 3e 3f", Y="3c 3d"),
         0x84: tiles("K", M="01 06 08 09 10-1a 1f-25 2f-35", Y="1b-1e 26-2e 36-3d", G="3e 3f"),
         0x85: tiles("B", G="00-02 09-0d", O="03-08 0e-11", Y="12 17 18", K="19-28", M="29-2c"),
         0x86: tiles("M", B="00-10", Y="1d-21"),
@@ -116,7 +117,8 @@ def set_letters(orange):
         0x8E: tiles("Y", R="00 01"),
         0x8F: tiles("M"),
         0xA0: tiles("O", K="34-36 1c 1e 1f 21", M="37-3f", R="0d 0f", P="0e"),
-        **{number: tiles("M") for number in (0xA1, 0xC7, 0xC2, 0xC4)},
+        0xC7: tiles("M", Y="24-2f"),
+        **{number: tiles("M") for number in (0xA1, 0xC2, 0xC4)},
     }
 
 

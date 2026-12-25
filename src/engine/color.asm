@@ -224,10 +224,13 @@ copy: ld a,[hl+]
   ret
 ; part of a set: PCNT tiles from tile PSRC go to tile PDST of slot c
 part_loaded:
-  ld a,[PCNT]                    ; one tile at a time is animation: same colors
+  ld a,c
+  cp 4
+  jr c,.go
+  ld a,[PCNT]                    ; one background tile at a time is animation: same colors
   dec a
   ret z
-  push bc
+.go: push bc
   call tables_in
   push bc
   call fix

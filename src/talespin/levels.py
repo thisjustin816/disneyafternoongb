@@ -69,7 +69,8 @@ LETTERS = {
         W="01-0f 10 13-1e 20-22 2f 3f 4f 5f 60-6a 74-77 7c-7f", G="11 12", E="1f 28 70-73 78-7b", T="23-25 33-35 54 55",
         V="26 27 36 37 3c 43-45", X="46 47 56 57")),
     WRECK: ("R", dict(
-        S="00 60-65 6e 6f", W="01-0f 10 74-77 7c-7f", G="11 12", C="1a-1f 2a-2f 3a-3f 4a-4d", I="66-6d", E="70-73 78-7b")),
+        S="00 60-65 6e 6f", W="01-0f 10 74-77 7c-7f", G="11 12", C="1b-1e 2a-2e 3b-3d 42 4b-4d", I="66-6d", E="70-73 78-7b",
+        H="15 20-22 25 26 30-32 35 36 40 41 46")),
     STADIUM: ("S", dict(
         G="01 02", D="03 04", I="05-16", C="17 18 1a-1f 21-23 43-49 4a-4f 53-55", F="19 20 3d 40-42 50-52 56", T="2c-36", N="57 58")),
     CITY: ("S", dict(I="05-16", B="17-23 43 5b-5d 61 62", T="2c-36", X="52-59", L="4c-51 5e-60 63-69", R="6a-73")),
@@ -91,6 +92,8 @@ MOUNTAIN_ROOMS = 4, [(1, [TOP_LEFT, TOP_RIGHT]), (2, [TOP_LEFT]), (4, [TOP_LEFT]
 VULTURE_ROOMS = 5, [(0, [TOP_LEFT, BOTTOM_LEFT]), (1, [TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT])]
 SNOW, BEAK = 0x4A, 0x74                         # free tiles
 SNOW_TILES = range(0x01, 0x26)
+# The wreck's funnels and bow touch the sky and have highlights. The rooms that show them:
+WRECK_ROOMS = 0, [(10, [TOP_LEFT, TOP_RIGHT]), (11, [TOP_LEFT, TOP_RIGHT])]
 # The last sets: the set that was there before, its level, the room that shows all of the new one, and where its sky spreads from.
 BELOW_RAILS = [(40, 0), (40, 159)]
 LAST_SETS = {
@@ -134,6 +137,21 @@ def separated(rom):
     return tiles, edges, cells
 
 
+def wreck(rom):
+    """The wreck's tiles, where value 0 is the sky alone in each tile that touches it."""
+    tiles = tile_set(rom, BANK, WRECK)
+    result = tiles.copy()
+    level, rooms = WRECK_ROOMS
+    for room, corners in rooms:
+        layout = room_layout(rom, room_offset(rom, level, room))
+        sky = flood(picture(tiles, layout) == 0, corners)
+        for (y, x), tile in np.ndenumerate(layout):
+            open_part = sky[cell(y, x)]
+            if open_part.any():
+                result[tile] = np.where((tiles[tile] == 0) & ~open_part, 1, tiles[tile])
+    return result
+
+
 def last_set(rom, number):
     """The tiles of a last set, where value 0 is the sky alone in each tile that touches it, and the set's palette letters."""
     before, level, room, corners = LAST_SETS[number]
@@ -171,14 +189,14 @@ def palette_numbers(rom, edges):
 
 
 def write_rooms(rom, original):
-    """Give the rooms' cells their tiles and the last sets their pixels, in a copy of the game's ROM.
+    """Give the rooms' cells their tiles, and the wreck and the last sets their pixels, in a copy of the game's ROM.
 
-    The last sets come in a few tiles a frame, so color.asm has no moment at which to redraw them."""
+    These sets come in a few tiles a frame, so color.asm has no moment at which to redraw them."""
     for at, tile in separated(original)[2].items():
         rom[at] |= tile
-    for number in LAST_SETS:
+    for number, tiles in ((WRECK, wreck(original)), *((number, last_set(original, number)[0]) for number in LAST_SETS)):
         at = offset(BANK, number)
         size, room = packed_size(original, at)
-        packed = pack(b"".join(encode_tile(tile) for tile in last_set(original, number)[0])[:size])
+        packed = pack(b"".join(encode_tile(tile) for tile in tiles)[:size])
         assert len(packed) <= room, f"set {number:x} takes {len(packed)} bytes, and has {room}"
         rom[at + 2:at + 2 + len(packed)] = packed

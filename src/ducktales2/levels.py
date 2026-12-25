@@ -53,16 +53,19 @@ DARK_AND_LIGHT = {0xC8: "GT", 0xC9: "GT", 0xCB: "GY", 0xCC: "GY", 0xCD: "TR", 0x
 STATUS_BAR = ["H"] * 6 + ["Z"] * 2                  # the last tiles of each land's second set
 # What differs from that, in order: a letter and its tiles, counted from the start of the first set
 EXCEPTIONS = {
-    SHIP: [("S", "02 04-0c 6e 6f"), ("N", "00 01 03 0d 0e 3a-3f 20-22 30-32"), ("T", "48-4f 58-5f")],
+    SHIP: [("S", "02 04-0c 6e 6f"), ("N", "00 01 03 0d 0e 3a-3f 20-22 30-32"), ("T", "48-4f 58-5f"), ("G", "18 19")],
     EGYPT: [("K", "01 0a 0f 10-13 16 17 1e 1f 20 21 30 31 28 29 38 39 2e 2f"), ("D", "3a-3f"),
             ("R", "04-07 15 18 19 1a 1b 22 23 26 27 32 33 36 37 2a-2d 48-4d 58-5b"), ("O", "4e 4f 5e 5f 64 65 74 75 6c-6f")],
-    SCOTLAND: [("K", "01 20 21 24-27 34 35"), ("E", "13 22 23 2c-2f"), ("G", "02-05"), ("S", "6c-6f")],
+    SCOTLAND: [("K", "01 20 21 24-27 34 35"), ("E", "13 22 23 2c-2f"), ("G", "02-05"), ("S", "10 11 6c-6f")],
     CASTLE: [("K", "01-03 20 21 25 2d 35 4e 4f 3e 3f"), ("M", "0c-0f 13 14 1c-1f 10 11 15 6e 6f 64 65 74 75 68-6d"), ("K", "30-32"),
-             ("G", "28-2c 38-3d 26 27 36 37"), ("S", "46 47 56 57"), ("O", "04 05 08 09 0a 0b 18 19 1a 1b"), ("W", "4c 4d 5c 5d")],
+             ("G", "28-2c 38-3d 26 27 36 37 5e 5f"), ("S", "43 46 47 56 57"), ("O", "04 05 08 09 0a 0b 18 19 1a 1b"),
+             ("W", "2e 4c 4d 5c 5d")],
     LAST_SHIP: [("K", "01-05 0a 0b 1a 1b 20 21 25 2d 35 4e 4f"), ("M", "0c-0f 13 14 1c-1f 10 11 15 6e 6f 64 65 74 75 68-6d"),
                 ("K", "30-32"), ("G", "28-2c 38-3d 26 27 36 37"), ("S", "46 47 56 57"), ("O", "08 09 18 19 23"),
                 ("M", "22 3e 3f 4c 4d 2e 2f")],
 }
+# The last tiles of a set that replace ship tiles 02-11 when its hull changes
+SHIP_CHANGED, CHANGED_LETTERS = 0xC3, "SSSTNSSSSGGGGGGG"
 
 
 def set_letters(rom):
@@ -97,4 +100,6 @@ def palette_numbers(rom):
         names = list(land_palettes(land))
         for number in (land, land + 1):
             result[number] = [names.index(STAND_IN.get(land, {}).get(letter, letter)) for letter in letters[number]]
+    names = list(land_palettes(SHIP))
+    result[SHIP_CHANGED] = [0] * (SET_TILES - len(CHANGED_LETTERS)) + [names.index(letter) for letter in CHANGED_LETTERS]
     return result
