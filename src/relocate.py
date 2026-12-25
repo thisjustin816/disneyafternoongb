@@ -85,7 +85,7 @@ class Game:
 
     def map_code(self):
         plan, rom = self.plan, self.rom
-        entries, table_rst = [*codemap.VECTORS, *plan.entries], None
+        entries, table_rsts = [*codemap.VECTORS, *plan.entries], ()
         self.script_calls = set()
         if plan.interpreter:
             starts = plan.script_starts + [target for at, length in plan.tables if at >= BANK for number in range(length)
@@ -95,8 +95,8 @@ class Game:
             entries += [target if target < BANK else at // BANK * BANK + target % BANK for at, target in called if 0x40 <= target < 2 * BANK]
             entries += plan.interpreter.operands
             self.script_calls = {target for _, target in called if plan.second_half <= target < BANK}
-            table_rst = 0
-        code = codemap.follow(rom, entries, table_rst, plan.data, plan.tables)
+            table_rsts = 0,
+        code = codemap.follow(rom, entries, table_rsts, plan.data, plan.tables)
         self.length, self.target, self.jump_tables = code.length, code.target, code.tables
         self.bank_loads = {at for at in self.length if rom[at] == 0x3E and
                            (rom[at + 2:at + 7] == b"\xe0\x98\xea\0\x20" or rom[at + 2:at + 5] == b"\xea\0\x20")}

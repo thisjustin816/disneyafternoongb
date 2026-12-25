@@ -24,8 +24,8 @@ class Code:
     tables: dict = field(default_factory=dict)      # [(offset, address)] of the jump table after an rst
 
 
-def follow(rom, entries, table_rst=None, data=(), lengths=()):
-    """The code that runs from the entries. table_rst: the rst whose caller is followed by a table of addresses to jump to.
+def follow(rom, entries, table_rsts=(), data=(), lengths=()):
+    """The code that runs from the entries. table_rsts: each rst whose caller is followed by a table of addresses to jump to.
     lengths: how many entries a table has, by its address, where that does not follow from the first routine's address.
     data: spans that are not code, although something seems to lead there."""
     code = Code()
@@ -50,7 +50,7 @@ def follow(rom, entries, table_rst=None, data=(), lengths=()):
                 code.target[at] = opcode, target
                 if target < BANK or pc >= BANK and target < 2 * BANK:
                     waiting.append((bank, target))
-            if is_rst(opcode) and target == table_rst:
+            if is_rst(opcode) and target in table_rsts:
                 code.tables[at] = table = jump_table(rom, bank, pc, dict(lengths).get(at + 1, 128))
                 waiting += [(bank, entry) for _, entry in table if entry < BANK or pc >= BANK]
                 break

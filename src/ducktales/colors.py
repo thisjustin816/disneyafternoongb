@@ -34,7 +34,7 @@ def redrawn_tiles(rom):
 def tables(rom):
     """The tables as assembler source"""
     shown, redrawn = scenes(), redrawn_tiles(rom)
-    text = 'SECTION "tables",ROMX[$4400],BANK[1]\nT_BG:\n' + "".join(db(numbers) for numbers, _, _ in shown)
+    text = 'SECTION "tables",ROMX,ALIGN[8],BANK[1]\nT_BG:\n' + "".join(db(numbers) for numbers, _, _ in shown)
     text += "T_PAL:\n" + "".join(db(palette_bytes(palettes + objects)) for _, palettes, objects in shown)
     text += "T_OBJ:\n" + "".join(db(sprites.palette_numbers(number)) for number in range(sprites.FIRST_SET, sprites.LAST_SET + 1))
     text += "T_FIXES:\n" + "".join(f"  db ${number:02x}\n  dw F{number:02x}\n" for number in redrawn) + "  db 0\n"

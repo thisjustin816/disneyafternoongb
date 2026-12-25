@@ -1,22 +1,25 @@
 ; Title screen and menu of the color cartridge. Everything up to the launch runs from work RAM, because it maps the picture banks and
 ; the banks of the games' sound code. The menu's pictures are loaded into the hidden half of video RAM (tiles in bank 0 or 1, map at
 ; $9800 or $9C00), so the screen doesn't blank between them.
-DEF CUR   EQU $c000   ; selected game
-DEF KEYS  EQU $c001
-DEF BUF   EQU $c002   ; half to load next: 0 or 1
-DEF TICK  EQU $c003
-DEF BANKED EQU $c004  ; the ROM bank that the music goes back to
-DEF PLAYS EQU $c006   ; the game whose music plays
-DEF RETURN EQU $c008  ; the stack while title_frame reads colors with it
-DEF STACK EQU $d000   ; away from the sound code's memory at the end of work RAM
-DEF WANT  EQU $c005   ; the marked answer:
+;
+; The sound code of the games has its memory in $C000-$CFFF or in $DE00-$DFFF, so everything here is between the two.
+DEF CUR   EQU $d000   ; selected game
+DEF KEYS  EQU $d001
+DEF BUF   EQU $d002   ; half to load next: 0 or 1
+DEF TICK  EQU $d003
+DEF BANKED EQU $d004  ; the ROM bank that the music goes back to
+DEF PLAYS EQU $d006   ; the game whose music plays
+DEF RETURN EQU $d008  ; the stack while title_frame reads colors with it
+DEF STACK EQU $de00
+DEF WANT  EQU $d005   ; the marked answer:
 DEF CONTINUE EQU 0
 DEF NEWGAME  EQU 1
 DEF ERASE    EQU 2
 DEF KEEP     EQU 3    ; these two are the answers to whether to erase the save
 DEF ERASED   EQU 4
-; From build.py: PIX, the bank of the title screen (the menu's four pictures follow), and ASK, that of the questions (for each game one
-; picture for each marked answer). From pictures.py: MOVING, the first line whose colors stay, and the parts of the title screen's bank.
+; From build.py: PIX, the bank of the title screen (the menu's pictures follow), and ASK, that of the questions (for each game one picture
+; for each marked answer); GAMES, how many there are; and for each game, its image's bank in IMAGE_LIST, a row of SAVE_LIST and one of
+; DRIVER_LIST. From pictures.py: MOVING, the first line whose colors stay, and the parts of the title screen's bank.
 SECTION "menu",ROMX[$4000],BANK[1]
 ENTRY:
   ld a,d                          ; what the console left in A
@@ -111,7 +114,7 @@ clear_high:
   bit 7,c
   jr nz,.h
   ret
-IMAGES: db IMG0,IMG1,IMG2,IMG3
+IMAGES: db IMAGE_LIST
 NOCOLOR:                          ; a Game Boy without color: say so and stop
   ldh a,[$ff44]
   cp 145
@@ -159,7 +162,7 @@ NOCOLOR:                          ; a Game Boy without color: say so and stop
   nop
   jr .x
 CODE:
-LOAD "wram",WRAM0[$c100]
+LOAD "wram",WRAMX[$d010],BANK[1]
 main:
   ld sp,STACK
   xor a
@@ -241,12 +244,17 @@ menu:
 .down:
   ld a,[CUR]
   inc a
+  cp GAMES
+  jr c,.st
+  xor a
   jr .st
 .up:
   ld a,[CUR]
-  dec a
-.st: and 3
-  ld [CUR],a
+  and a
+  jr nz,.before
+  ld a,GAMES
+.before: dec a
+.st: ld [CUR],a
   jr menu
 .go: call saved
   jr nz,.start
@@ -285,7 +293,7 @@ menu:
 .back:
   ld a,[WANT]
   cp KEEP
-  jr c,menu
+  jp c,menu
 .unsure: ld a,ERASE
   jr .set
 .picked:
@@ -314,16 +322,14 @@ saved:
   ld a,$0a
   ld [$0000],a
   ld a,[CUR]
-  add LOW(SLOTS)
-  ld l,a
-  ld h,HIGH(SLOTS)
+  add a
+  ld e,a
+  ld d,0
+  ld hl,SAVES
+  add hl,de
+  ld a,[hl+]
+  ld [$4000],a
   ld h,[hl]
-  ld a,[CUR]
-  and a
-  ld a,2                          ; DuckTales keeps its save in another RAM bank
-  jr z,.b
-  inc a
-.b: ld [$4000],a
   ld l,254
   ld [hl],0
   ld l,4
@@ -355,8 +361,7 @@ saved:
   ret
 ABOVE: db ERASE,CONTINUE,NEWGAME,ERASED,KEEP      ; the answer above each one, and the one below it
 BELOW: db NEWGAME,ERASE,CONTINUE,ERASED,KEEP
-SLOTS: db $bd,$bd,$bf,$be
-  assert LOW(SLOTS) < 252
+SAVES: db SAVE_LIST                ; for each game: the RAM bank and the page of its save
 frame:                            ; one frame, then A = keys newly pressed
   call vblank
 keys:
@@ -408,7 +413,7 @@ play:
   ld [PLAYS],a
   xor a
   ldh [$ff26],a
-  ld hl,$de00                     ; the sound code's memory in all four games is here and in high RAM
+  ld hl,$de00                     ; where the sound code of these games has its memory, apart from high RAM
 .w: xor a
   ld [hl+],a
   ld a,h
@@ -469,19 +474,7 @@ map_bank:
 .now: ld [$2000],a
   ret
 ; For each game: the bank of its sound code, the routines that start it and that play a frame, and where to write which song number
-DRIVERS:
-  db $02
-  dw $402f,$4029,$ffa9
-  db $48
-  db $13
-  dw $4000,$4003,$ff8f
-  db $01
-  db $25
-  dw $4000,$4003,$dfe0
-  db $01
-  db $1b
-  dw $4000,$4003,$ff8f
-  db $01
+DRIVERS: db DRIVER_LIST
 white:                            ; all background palettes, in the vertical blank
   ld a,$80
   ldh [$ff68],a
@@ -625,4 +618,5 @@ dma:                              ; DE to H00 in video RAM, B blocks of 16 bytes
   ldh [$ff55],a
   ret
 CODE_END:
+  assert CODE_END-main < STACK-$80-main
 ENDL

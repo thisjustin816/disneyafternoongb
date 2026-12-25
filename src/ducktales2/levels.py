@@ -53,7 +53,8 @@ DARK_AND_LIGHT = {0xC8: "GT", 0xC9: "GT", 0xCB: "GY", 0xCC: "GY", 0xCD: "TR", 0x
 STATUS_BAR = ["H"] * 6 + ["Z"] * 2                  # the last tiles of each land's second set
 # What differs from that, in order: a letter and its tiles, counted from the start of the first set
 EXCEPTIONS = {
-    SHIP: [("S", "02 04-0c 6e 6f"), ("N", "00 01 03 0d 0e 3a-3f 20-22 30-32"), ("T", "48-4f 58-5f"), ("G", "18 19")],
+    SHIP: [("S", "02 04-0c 6e 6f"), ("N", "00 01 03 0d 0e 3a-3f 20-22 30-32"), ("T", "48-4f 58-5f"), ("G", "18 19"),
+           ("N", "13 14 2d")],
     EGYPT: [("K", "01 0a 0f 10-13 16 17 1e 1f 20 21 30 31 28 29 38 39 2e 2f"), ("D", "3a-3f"),
             ("R", "04-07 15 18 19 1a 1b 22 23 26 27 32 33 36 37 2a-2d 48-4d 58-5b"), ("O", "4e 4f 5e 5f 64 65 74 75 6c-6f")],
     SCOTLAND: [("K", "01 20 21 24-27 34 35"), ("E", "13 22 23 2c-2f"), ("G", "02-05"), ("S", "10 11 6c-6f")],
@@ -64,8 +65,16 @@ EXCEPTIONS = {
                 ("K", "30-32"), ("G", "28-2c 38-3d 26 27 36 37"), ("S", "46 47 56 57"), ("O", "08 09 18 19 23"),
                 ("M", "22 3e 3f 4c 4d 2e 2f")],
 }
-# The last tiles of a set that replace ship tiles 02-11 when its hull changes
-SHIP_CHANGED, CHANGED_LETTERS = 0xC3, "SSSTNSSSSGGGGGGG"
+# The last tiles of a set that replace ship tiles 02-11 in the flooded hold: the hull above the water, then what is under water
+SHIP_CHANGED, CHANGED_LETTERS = 0xC3, "SSSTNNNNNNNNNNNN"
+# The set with Scotland's flooded floors. Water (K) and stone under water (E) take the palettes that are the sky's outdoors.
+FLOODED = 0xCF
+FLOODED_LETTERS = grid("""
+    K K K K K K K E K K K K E E E E
+    E E E E E E K K E E E E E E E E
+    E E E E S S S S T T T T S S S S
+    E E E E S S S S T T K K S S S S""")
+FLOODED_COLORS = {"K": [BLACK, "0858A8", "53AEFF", WHITE], "E": [BLACK, "103860", "3878B0", "88C0F0"]}
 
 
 def set_letters(rom):
@@ -93,6 +102,10 @@ def land_palettes(land):
     return result | rest
 
 
+def flooded_palettes():
+    return land_palettes(SCOTLAND) | FLOODED_COLORS
+
+
 def palette_numbers(rom):
     """{set: the palette number of each tile}"""
     letters, result = set_letters(rom), {}
@@ -102,4 +115,6 @@ def palette_numbers(rom):
             result[number] = [names.index(STAND_IN.get(land, {}).get(letter, letter)) for letter in letters[number]]
     names = list(land_palettes(SHIP))
     result[SHIP_CHANGED] = [0] * (SET_TILES - len(CHANGED_LETTERS)) + [names.index(letter) for letter in CHANGED_LETTERS]
+    names = list(flooded_palettes())
+    result[FLOODED] = [names.index(letter) for letter in FLOODED_LETTERS]
     return result

@@ -1,19 +1,33 @@
-; Color for DuckTales: runs from cartridge RAM bank 2, which stays mapped. hooks.py says where the game calls it, and colors.py what the
-; tables hold.
-DEF BGT EQU $B000      ; palette of each background tile id, for the current scene
-DEF OBT EQU $B100      ; palette of each sprite tile id
-DEF QUEUE EQU $B200
+; DuckTales in cartridge RAM, with its color code: three banks, all at $A000. relocation.py describes them and writes the game's part
+; (x.asm, y.asm, stubs.asm); hooks.py says where the game calls the color code, and colors.py what the tables hold.
+DEF OBT EQU $BF00                 ; X: palette of each sprite tile id
+DEF BGT EQU $BE00                 ; Y: palette of each background tile id, for the current scene
+DEF QUEUE EQU $BF00               ; Y: like the game's own queue of screen changes, but with the colors
 DEF BANKSHADOW EQU $FF93
-SECTION "ram", ROM0[$0000]
-LOAD "ramcode", SRAM[$A000]
-  ds $14, 0
-  jp $0195             ; VBlank, the game's own handler
+DEF SHOWN EQU $FFA7               ; which of the three banks is mapped: high RAM that the game does not use
+DEF FROM_ROM EQU $8000            ; from an address in the fixed bank, $2000-$3FFF, to the same place in cartridge RAM
+
+SECTION "x",ROMX[$4000],BANK[2]
+LOAD "xram",SRAM[$A000],BANK[0]
+COMMON:                           ; the same in all three banks (build.py copies it), so it can change the bank
+  ds $14,0
+  jp vblank
   jp stat
   reti
-  ds 2, 0
-scene: db $ff
-next: db 0
-tail: db 0
+  ds 2,0
+vblank:
+  push af
+  ldh a,[SHOWN]
+  push af
+  xor a
+  ldh [SHOWN],a
+  ld [$4000],a
+  call X_0195                     ; its reti allows interrupts again
+  pop af
+  ldh [SHOWN],a
+  ld [$4000],a
+  pop af
+  ret
 ; status bar split: scroll for the playfield, written once the last line of the bar is drawn
 stat:
   push af
@@ -42,6 +56,54 @@ stat:
   pop hl
 .end: pop af
   reti
+; Map a bank. They keep all registers and flags.
+setX:
+  push af
+  xor a
+  jr setY.set
+setZ:
+  push af
+  ld a,2
+  jr setY.set
+setY:
+  push af
+  ld a,1
+.set: ldh [SHOWN],a
+  ld [$4000],a
+  pop af
+  ret
+read_script:                      ; for Y: a = the byte at de, an address in the original fixed bank
+  ld a,2
+  ldh [SHOWN],a
+  ld [$4000],a
+  set 7,d
+  ld a,[de]
+  res 7,d
+  jr setY
+toX_loaded:
+  call setX
+  call loaded
+  jp setY
+toY_fillmap:
+  call setY
+  call fillmap
+  jp setX
+toZ_state_starts:
+  call setZ
+  call state_starts
+  jp setX
+; When a hit takes the last health, X_11d5 drops its return address and its last "ret" goes to its caller's caller. That has to be .hit, so
+; that Y is mapped again.
+toX_hit:
+  call setX
+  call .hit
+  jp setY
+.hit:
+  call X_11d5
+  ret
+INCLUDE "stubs.asm"
+COMMON_END:
+INCLUDE "x.asm"
 trim: push bc
   push de
   ld a,[$c1a1]
@@ -136,6 +198,110 @@ sprite:
   or d
   ld [hl],a
   ret
+; one tile set is in (b = its number in the bank, c = its place): colors of its sprites, and redrawn tiles
+loaded:
+  push bc
+  push de
+  push hl
+  ldh a,[BANKSHADOW]
+  push af
+  and 3
+  swap a
+  or b
+  ld b,a
+  ld a,BANK_T
+  ld [$2000],a
+  ldh [BANKSHADOW],a
+  ldh a,[$ff40]
+  add a
+  jr c,.sprites
+  push bc
+  ld hl,T_FIXES
+.s: ld a,[hl+]
+  and a
+  jr z,.fixed
+  cp b
+  ld a,[hl+]
+  ld e,a
+  ld a,[hl+]
+  jr nz,.s
+  ld h,a
+  ld l,e
+.f: ld a,[hl+]
+  ld e,a
+  ld a,[hl+]
+  ld d,a
+  or e
+  jr z,.fixed
+  srl e                 ; an odd address is in video bank 1
+  ld a,0
+  rla
+  ldh [$ff4f],a
+  sla e
+  ld b,16
+.g: ld a,[hl+]
+  ld [de],a
+  inc de
+  dec b
+  jr nz,.g
+  xor a
+  ldh [$ff4f],a
+  jr .f
+.fixed: pop bc
+.sprites: ld a,c
+  cp 4
+  jr nc,.done
+  ld a,b
+  sub $28
+  ld h,a
+  ld l,0
+  srl h
+  rr l
+  srl h
+  rr l
+  ld de,T_OBJ
+  add hl,de
+  ld d,HIGH(OBT)
+  xor a
+  srl c
+  jr nc,.even
+  add 8
+.even: srl c
+  jr nc,.low
+  add $80
+.low: ld e,a
+  ld c,8
+.row: ld b,8
+.b: ld a,[hl+]
+  ld [de],a
+  inc e
+  dec b
+  jr nz,.b
+  ld a,e
+  add 8
+  ld e,a
+  dec c
+  jr nz,.row
+.done: pop af
+  ld [$2000],a
+  ldh [BANKSHADOW],a
+  pop hl
+  pop de
+  pop bc
+  ret
+X_END:
+  assert X_END <= OBT, "bank X is full"
+  ds OBT-@,$d3
+  ds $100,0
+ENDL
+
+SECTION "y",ROMX[$4000],BANK[3]
+LOAD "yram",SRAM[$A000],BANK[1]
+  ds COMMON_END-COMMON,0
+INCLUDE "y.asm"
+scene: db $ff
+next: db 0
+tail: db 0
 ; a block was added to the queue of screen changes: if it is for a map, queue its colors too
 queued:
   xor a
@@ -192,7 +358,7 @@ queued:
 .done: pop hl
   xor a
   ld [$c1a0],a
-  jp $387b
+  jp Y_387b
 ; during VBlank: write the queues
 flush:
   ld a,[$c1a0]
@@ -310,7 +476,7 @@ fillmap:
   ld a,b
   or c
   jr nz,.l
-  jp $7c4c
+  ret
 clear:
   ld hl,$9800
 .l: ld a,$6e
@@ -415,105 +581,39 @@ pal:
   dec b
   jr nz,.l
   ret
-; one tile set is in (b = its number in the bank, c = its place): colors of its sprites, and redrawn tiles
-loaded:
-  pop hl
-  pop de
-  pop bc
-  push bc
-  push de
-  push hl
-  ldh a,[BANKSHADOW]
-  push af
-  and 3
-  swap a
-  or b
-  ld b,a
-  ld a,BANK_T
-  ld [$2000],a
-  ldh [BANKSHADOW],a
-  ldh a,[$ff40]
-  add a
-  jr c,.sprites
-  push bc
-  ld hl,T_FIXES
-.s: ld a,[hl+]
-  and a
-  jr z,.fixed
-  cp b
-  ld a,[hl+]
-  ld e,a
-  ld a,[hl+]
-  jr nz,.s
-  ld h,a
-  ld l,e
-.f: ld a,[hl+]
-  ld e,a
-  ld a,[hl+]
-  ld d,a
-  or e
-  jr z,.fixed
-  srl e                 ; an odd address is in video bank 1
-  ld a,0
-  rla
-  ldh [$ff4f],a
-  sla e
-  ld b,16
-.g: ld a,[hl+]
+Y_END:
+  assert Y_END <= BGT, "bank Y is full"
+  ds BGT-@,$d3
+  ds $100,0
+  ds $100,0
+ENDL
+
+SECTION "z",ROMX[$4000],BANK[1]
+LOAD "zram",SRAM[$A000],BANK[2]
+  ds COMMON_END-COMMON,0
+INCLUDE "saves.asm"
+Z_END:
+  ds SCRIPTS+FROM_ROM-@,$d3
+INCLUDE "scripts.asm"
+SCRIPTS_END:
+  assert @ <= SLOT
+ENDL
+
+; start.asm goes on here: bank Z goes to cartridge RAM. The loader brings X and Y.
+SECTION "boot",ROMX[BOOT],BANK[1]
+boot:
+  ld a,2
+  ld [$4000],a
+  ld hl,$4000
+  ld de,$a000
+  ld bc,SCRIPTS_END-$a000
+.c: ld a,[hl+]
   ld [de],a
   inc de
-  dec b
-  jr nz,.g
-  xor a
-  ldh [$ff4f],a
-  jr .f
-.fixed: pop bc
-.sprites: ld a,c
-  cp 4
-  jr nc,.done
+  dec bc
   ld a,b
-  sub $28
-  ld h,a
-  ld l,0
-  srl h
-  rr l
-  srl h
-  rr l
-  ld de,T_OBJ
-  add hl,de
-  ld d,HIGH(OBT)
-  xor a
-  srl c
-  jr nc,.even
-  add 8
-.even: srl c
-  jr nc,.low
-  add $80
-.low: ld e,a
-  ld c,8
-.row: ld b,8
-.b: ld a,[hl+]
-  ld [de],a
-  inc e
-  dec b
-  jr nz,.b
-  ld a,e
-  add 8
-  ld e,a
-  dec c
-  jr nz,.row
-.done: pop af
-  ld [$2000],a
-  ldh [BANKSHADOW],a
-  pop hl
-  pop de
-  pop bc
+  or c
+  jr nz,.c
+  ld a,$80                        ; the game starts by waiting for a line of the LCD
+  ldh [$ff40],a
   ret
-play:                   ; from start.asm
-  ld a,1
-  ld [$2000],a
-  jp $0150
-INCLUDE "saves.asm"
-  assert @ <= BGT
-ENDL
-CODE_END:

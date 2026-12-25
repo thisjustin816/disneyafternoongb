@@ -167,6 +167,26 @@ place:
   ld e,a
   ld d,HIGH(BGT)
   ret
+; a background set is in the buffer: show its scene, if it has one
+choose_scene:
+  ldh a,[CURSET]
+  ld l,a
+  ld h,HIGH(T_IDX)+2
+  ld a,[hl]
+  cp $ff
+  ret z
+  IF DEF(MODE_IN_LEVEL)
+  bit 7,a                         ; this set only counts outside the levels
+  jr z,.set
+  ld l,a
+  ld a,[MODE]
+  cp MODE_IN_LEVEL
+  ret z
+  ld a,l
+  and $7f
+  ENDC
+.set: ld [scene],a
+  ret
 ; a whole set is in the buffer, c = its slot
 set_loaded:
   push bc
@@ -174,27 +194,9 @@ set_loaded:
   push bc
   call fix
   pop bc
-  ldh a,[CURSET]
-  ld l,a
   ld a,c
   cp 4
-  jr c,.noscene
-  ld h,HIGH(T_IDX)+2
-  ld a,[hl]
-  cp $ff
-  jr z,.noscene
-  IF DEF(MODE_IN_LEVEL)
-  bit 7,a                         ; this set only counts outside the levels
-  jr z,.set
-  ld l,a
-  ld a,[MODE]
-  cp MODE_IN_LEVEL
-  jr z,.noscene
-  ld a,l
-  and $7f
-  ENDC
-.set: ld [scene],a
-.noscene:
+  call nc,choose_scene
   ldh a,[CURSET]
   call row
   jr c,.end
@@ -235,6 +237,11 @@ part_loaded:
   push bc
   call fix
   pop bc
+  IF DEF(PARTS_CHOOSE_SCENE)
+  ld a,c
+  cp 4
+  call nc,choose_scene
+  ENDC
   ldh a,[CURSET]
   call row
   jr c,.end

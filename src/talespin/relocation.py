@@ -10,7 +10,7 @@ ROM_BANK = 0x20
 # not exist, takes its address from past the end of the table and finds the tiles, and what is solid, anywhere in memory. It depends on
 # what that is: many objects go away only when they hit something. So it finds what it would find on its own cartridge: the fixed bank,
 # $ff where that cartridge has no RAM, and 0 in work RAM that the game leaves alone.
-ORIGINAL_BANK = 0x2E
+ORIGINAL_BANK = 0x5F
 ZERO_BYTE, FF_BYTE = 0x0038, 0x01B5
 # The palette of each sprite tile, one page of work RAM, then of each background tile. The game's lists of objects start at $c14b and
 # have no limit. They are known to reach $c434.

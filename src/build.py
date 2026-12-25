@@ -8,22 +8,24 @@ import sys
 import tempfile
 from pathlib import Path
 
-from tools import BANK, HERE
+from tools import BANK, HERE, db, words
 import cartridge
+import codemap
 import darkwing.colors
 import darkwing.corrections
 import darkwing.portraits
 import darkwing.relocation
 import ducktales.colors
-import ducktales.hooks
+import ducktales.relocation
 import ducktales2.colors
 import ducktales2.relocation
 import talespin.colors
 import talespin.levels
 import talespin.relocation
 from menu import hicolor, message, pictures
-from relocate import Game
+from relocate import HALF, Game
 from rgbds import assemble
+from sm83 import assemble_lines
 
 BOOT = cartridge.START + 0x80                   # the color code's own start, behind start.asm
 CODE_LIMIT = 0x400                              # the code in cartridge RAM is shorter than this
@@ -49,10 +51,15 @@ class ColorCode:
 
 
 MENU_BANK, PICTURE_BANK = 4, 5                 # the title screen, and behind it the pictures in the menu's order
-QUESTION_BANK = 0x34
+QUESTION_BANK = 0x40
 PICTURES = "title", "ducktales", "ducktales2", "talespin", "darkwing"
 COLOR_BANKS = {"ducktales2": 0x30, "darkwing": 0x31, "talespin": 0x32, "ducktales": 0x33}
-IMAGE_BANKS = {"ducktales2": 0x28, "darkwing": 0x2A, "talespin": 0x2C}
+IMAGE_BANKS = {"ducktales2": 0x28, "darkwing": 0x2A, "talespin": 0x2C, "ducktales": 0x2E}
+SAVES = {"ducktales": (2, 0xBD), "ducktales2": (3, 0xBD), "talespin": (3, 0xBF), "darkwing": (3, 0xBE)}      # RAM bank and page
+# The music of each title screen: the bank of the game's sound code, the routines that start it and that play a frame, and where to
+# write which song number
+MUSIC = {"ducktales": (0x02, 0x402F, 0x4029, 0xFFA9, 0x48), "ducktales2": (0x13, 0x4000, 0x4003, 0xFF8F, 1),
+         "talespin": (0x25, 0x4000, 0x4003, 0xDFE0, 1), "darkwing": (0x1B, 0x4000, 0x4003, 0xFF8F, 1)}
 COLOR_BANK_OFFSET = 0x1C                        # the loader finds a color bank at half the image bank's number plus this
 ROM_BYTES = 0x200000
 HEADER = b"DISNEYDX", 0xC0, 0x1B, 6, 3          # for the Game Boy Color only; MBC5 with RAM and a battery, 2 MiB, 32 KiB
@@ -69,7 +76,7 @@ def build_ducktales2(rom):
     game = Game(rom, ducktales2.relocation.plan())
     constants = color_constants(
         "ducktales2", ducktales2.relocation, game, "w_0246", CURSET=0xFF9A, LIST_END=0xFFA0, PCNT=0xC9FC, PSRC=0xC9FD, PDST=0xC9FE,
-        MODE=0xC0A0, MODE_IN_LEVEL=3)
+        MODE=0xC0A0, MODE_IN_LEVEL=3, PARTS_CHOOSE_SCENE=1)
     code = ColorCode("ducktales2", SHARED_ENGINE, constants, ducktales2.colors.tables(rom), include=["ducktales2"])
     return game, code, cartridge.ram_image(game, "vblank", "w_0246")
 
@@ -97,12 +104,26 @@ def build_talespin(rom):
 
 
 def build_ducktales(rom):
-    code = ColorCode(
-        "ducktales", ("ducktales/color.asm", "ducktales/start.asm"), {"BANK_T": COLOR_BANKS["ducktales"]}, ducktales.colors.tables(rom),
-        include=["ducktales"])
-    game = bytearray(rom)
-    ducktales.hooks.write(game, code.symbols)
-    return bytes(game), code
+    game = ducktales.relocation.Relocation(rom)
+    (WORK / "x.asm").write_text(game.sections["X"])
+    (WORK / "y.asm").write_text(game.sections["Y"])
+    (WORK / "stubs.asm").write_text(game.stub_source())
+    start, end = ducktales.relocation.SCRIPTS
+    (WORK / "scripts.asm").write_text(db(rom[start:end]))
+    settings = {"BANK_T": COLOR_BANKS["ducktales"], "START": cartridge.START, "BOOT": BOOT, "SCRIPTS": start}
+    source = "".join(f"DEF {key} EQU {value}\n" for key, value in settings.items()) + ducktales.colors.tables(rom)
+    source += "".join((HERE / name).read_text() for name in ("ducktales/color.asm", "start.asm"))
+    image, symbols = assemble(WORK, "ducktales", source, pad="0xd3", include=[HERE / "engine", HERE / "ducktales"])
+    common = symbols["COMMON_END"] - symbols["COMMON"]
+    colors, first, second = (bytearray(image[bank * BANK:(bank + 1) * BANK]) for bank in (1, 2, 3))
+    colors[:common] = second[:common] = first[:common]
+    banks = bytearray(rom)
+    for at, text in game.changes.items():
+        code = assemble_lines(text.split(" / "), codemap.address(at), symbols)
+        banks[at:at + len(code)] = code
+    ram = first[:HALF] + second[:HALF]
+    # The work RAM part cannot be empty. The game clears all of it when it starts.
+    return banks, bytes(colors), cartridge.loader_banks(ram, 0xC000, b"\0", bytes(cartridge.HIGH_RAM_BYTES), 1, symbols["X_0150"])
 
 
 RELOCATED = {"ducktales2": build_ducktales2, "darkwing": build_darkwing, "talespin": build_talespin}
@@ -110,11 +131,14 @@ RELOCATED = {"ducktales2": build_ducktales2, "darkwing": build_darkwing, "talesp
 
 def menu_bank(launch, first_game):
     """launch: the loader's address. first_game: the DuckTales ROM."""
-    images = [IMAGE_BANKS.get(name, 0) for name in PICTURES[1:]]
-    constants = {"GAMESTART": launch, "PIX": PICTURE_BANK, "ASK": QUESTION_BANK, "MOVING": hicolor.MOVING}
-    constants |= {f"IMG{number}": bank for number, bank in enumerate(images)}
+    games = PICTURES[1:]
+    drivers = [bytes([bank]) + words(others[:3]) + bytes(others[3:]) for bank, *others in (MUSIC[name] for name in games)]
+    lists = {"IMAGE_LIST": bytes(IMAGE_BANKS[name] for name in games), "SAVE_LIST": bytes(part for name in games for part in SAVES[name]),
+             "DRIVER_LIST": b"".join(drivers)}
+    constants = {"GAMESTART": launch, "PIX": PICTURE_BANK, "ASK": QUESTION_BANK, "MOVING": hicolor.MOVING, "GAMES": len(games)}
     constants |= {name: BANK + place for name, place in pictures.TITLE.items()}
     text = "".join(f"DEF {key} EQU {value}\n" for key, value in constants.items())
+    text += "".join(f'DEF {key} EQUS "{",".join(map(str, data))}"\n' for key, data in lists.items())
     text += (HERE / "menu/menu.asm").read_text() + message.tables(first_game)
     return assemble(WORK, "menu", text, pad="0x00")[0][BANK:2 * BANK].ljust(BANK, b"\0")
 
@@ -129,18 +153,23 @@ def build(roms):
             raise ValueError(f"bank ${bank:02x} is taken")
         result[at:at + len(data)] = data
 
-    game, code = build_ducktales(roms["ducktales"])
-    put(0, game)
-    put(COLOR_BANKS["ducktales"], code.bank)
+    def put_image(name, image):
+        for number, data in enumerate(image, IMAGE_BANKS[name]):
+            put(number, data)
+
+    banks, colors, image = build_ducktales(roms["ducktales"])
+    fixed, labels = cartridge.fixed_bank(MENU_BANK, COLOR_BANK_OFFSET, banks[0x104:0x134])
+    put(0, fixed)
+    put(1, banks[BANK:])
+    put(COLOR_BANKS["ducktales"], colors)
+    put_image("ducktales", image)
     for name, builder in RELOCATED.items():
         game, code, image = builder(roms[name])
         put(game.plan.rom_bank, game.banks[BANK:2 * BANK])
         put(game.plan.rom_bank + 1, game.banks[BANK:])
-        for half, data in enumerate(image):
-            put(IMAGE_BANKS[name] + half, data)
+        put_image(name, image)
         put(COLOR_BANKS[name], code.bank)
     put(talespin.relocation.ORIGINAL_BANK, roms["talespin"][:BANK])
-    labels = cartridge.write_fixed_bank(result, MENU_BANK, COLOR_BANKS["ducktales"], COLOR_BANK_OFFSET)
     put(MENU_BANK, menu_bank(labels["launch"], roms["ducktales"]))
     put(PICTURE_BANK, pictures.title_bank())
     for number, name in enumerate(PICTURES[1:], 1):

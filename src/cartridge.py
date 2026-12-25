@@ -1,14 +1,14 @@
 """The cartridge around the games: the vectors, the loader, and each game's RAM image in ROM.
 
-DuckTales runs from ROM bank 0. The interrupt vectors jump to three slots in cartridge RAM, which every RAM bank that a game maps
-fills with that game's handlers."""
+No game runs from ROM bank 0. Its interrupt vectors jump to slots in cartridge RAM, which every RAM bank that a game maps fills with
+that game's handlers."""
 from relocate import CARTRIDGE_RAM, HALF, SLOT_BYTES, SLOTS, TRAP
 from sm83 import add_labels, assemble_lines, value
-from tools import BANK, lines
+from tools import BANK, lines, words
 
 STACK = 0xDFE0
 LOADER, LOADER_END = 0x61, 0x100
-START = 0x7F00                      # in each game's color bank: code to call before the loader (DuckTales: to jump to)
+START = 0x7F00                      # in each game's color bank: code to call before the loader
 HIGH_RAM, HIGH_RAM_BYTES = 0xFFF0, 15
 
 # Copies an image to RAM and starts its game. The image: 16 KiB for cartridge RAM; then the address and size of the work RAM part, that
@@ -21,8 +21,6 @@ LOADER_CODE = f"""
     jp $4000
     launch:
     ld sp,${STACK:04x}
-    or a
-    jr z,ducktales
     push af
     srl a
     add a,@colors
@@ -84,11 +82,23 @@ LOADER_CODE = f"""
     or c
     jr nz,copy
     ret
-    ducktales:
-    ld a,@ducktales
-    ld [$2000],a
-    jp ${START:04x}
 """
+
+
+# The rst routines of all games. DuckTales uses all but 8; the others have some of the same at other places, and 8 at 0.
+RST_CODE = {
+    0x00: "add a,a\npop hl\nrst $18\nld e,[hl]\ninc hl\nld d,[hl]\njr $001d",        # a = which address of the table behind the rst
+    0x08: "add a,a\nld e,a\nld d,$00\nadd hl,de\njr $0034",                          # a = which address of the table at hl
+    0x10: "add a,a\npop hl\npush de\njr $0002",                                    # rst 0, but de is where the routine returns to
+    0x18: "add a,l\nld l,a\nret nc\ninc h\nret",
+    0x1D: "ld h,d\nld l,e\njp hl",
+    0x20: "add a,l\nld l,a\njr nc,$0025\ninc h\nld a,[hl]\nret",
+    0x28: "add a,a\nrst $18\nld e,[hl]\ninc hl\nld d,[hl]\nret",
+    0x30: "ld a,[de]\nld [hl+],a\ninc de\nret",
+    0x34: "ld a,[hl+]\nld h,[hl]\nld l,a\njp hl",
+    0x38: "ld a,$01\nld [$2000],a\nldh [$ff93],a\nret",
+}
+VECTORS = 0x40, 0x48, 0x50, 0x58                # vertical blank, LCD status, timer, serial
 
 
 def jump(target, labels=None):
@@ -108,16 +118,22 @@ def ram_image(game, vblank, status, timer=None):
     # High RAM ends in the return from an interrupt that no game uses.
     high_ram = (slots + b"\0\xd9").ljust(HIGH_RAM_BYTES, b"\0")
     entry = value(game.from_first(game.plan.start), game.labels)
-    second = (b"".join(number.to_bytes(2, "little") for number in (low, len(work))) + work + high_ram
-              + bytes([game.plan.rom_bank + 1]) + entry.to_bytes(2, "little"))
-    return bytes(game.first + game.second), second
+    return loader_banks(game.first + game.second, low, work, high_ram, game.plan.rom_bank + 1, entry)
 
 
-def write_fixed_bank(rom, menu_bank, ducktales_bank, color_bank_offset):
-    """The vectors and the loader, in what DuckTales leaves free of bank 0. A game's color bank is half its image's bank number and
-    color_bank_offset more. Returns the loader's labels."""
-    text = LOADER_CODE
-    for name, number in (("menu", menu_bank), ("ducktales", ducktales_bank), ("colors", color_bank_offset)):
+def loader_banks(cartridge_ram, low, work, high_ram, bank, entry):
+    """What the loader reads, as two banks of ROM. low: the address of `work`, which goes to work RAM. bank: the ROM bank that is
+    mapped when the game starts at `entry`."""
+    second = words((low, len(work))) + work + high_ram + bytes([bank]) + words([entry])
+    return bytes(cartridge_ram), second
+
+
+def fixed_bank(menu_bank, color_bank_offset, logo):
+    """The start of bank 0: the vectors, the loader and the entry. A game's color bank is half its image's bank number and
+    color_bank_offset more. logo: what the console checks before it
+    starts a cartridge. Returns the bytes and the loader's labels."""
+    rom, text = bytearray(b"\xff" * 0x150), LOADER_CODE
+    for name, number in (("menu", menu_bank), ("colors", color_bank_offset)):
         text = text.replace(f"@{name}", f"${number:02x}")
     loader, labels = lines(text), {}
     add_labels(loader, LOADER, labels)
@@ -125,15 +141,14 @@ def write_fixed_bank(rom, menu_bank, ducktales_bank, color_bank_offset):
     if LOADER + len(code) > LOADER_END:
         raise ValueError("the loader does not fit")
     rom[LOADER:LOADER + len(code)] = code
-    for number, vector in enumerate((0x40, 0x48, 0x50)):
+    for number, vector in enumerate(VECTORS):
         rom[vector:vector + 3] = jump(f"${CARTRIDGE_RAM + SLOTS + 3 * number:04x}")
-    # The end of DuckTales' rst 0 moves out of the way of rst 8, which gets the jump table routine that the other games have at rst 0.
-    for at, code in ((0x06, "jr $001d"), (0x1D, "ld h,d\nld l,e\njp hl"),
-                     (0x08, "add a,a\nld e,a\nld d,$00\nadd hl,de\njr $0034"), (0x34, "ld a,[hl+]\nld h,[hl]\nld l,a\njp hl")):
-        data = assemble_lines(lines(code), at, {})
+    for at, routine in RST_CODE.items():
+        data = assemble_lines(lines(routine), at, {})
         rom[at:at + len(data)] = data
     rom[0x100:0x104] = b"\0" + jump(f"${LOADER:04x}")
-    return labels
+    rom[0x104:0x134] = logo
+    return rom, labels
 
 
 def write_header(rom, title, color, mapper, rom_size, ram_size):

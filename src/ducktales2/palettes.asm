@@ -39,19 +39,27 @@ palettes:
 .new: ld [hl],c
   ld a,b
   ld [shown],a
-  ld h,b                          ; 512 bytes a scene, 128 a level
-  sla h
-  ld a,c
-  srl a
-  ld l,0
-  rr l
-  add h
-  add HIGH(T_PAL)
-  ld h,a
+  ld a,c                          ; 256 bytes a scene, 64 a level
+  rrca
+  rrca
+  ld e,a
   ld a,BANK_T
   ld [$2000],a
+  ld a,b
+  add LOW(SPRITE_PAGES)
+  ld l,a
+  ld a,HIGH(SPRITE_PAGES)
+  adc 0
+  ld h,a
+  ld d,[hl]
+  ld a,b
+  add HIGH(T_PAL)
+  ld h,a
+  ld l,e
   ld c,$68
   call .half
+  ld h,d
+  ld l,e
   ld c,$6a
 .half: ld a,$80
   ldh [c],a
