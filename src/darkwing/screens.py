@@ -1,7 +1,7 @@
 """Darkwing Duck's screens outside the levels: palettes, and the palette number of each tile.
 
 Several screens share a set, so its tiles need the same number in each of them. Palettes list their colors for tile values 0 to 3."""
-from tools import BLACK, WHITE
+from tools import BLACK, WHITE, tinted
 
 TEXT = [BLACK, "585858", "A8A8A8", WHITE]
 HEARTS = [BLACK, "980018", "F02838", WHITE]
@@ -9,21 +9,22 @@ DUSK = [BLACK, "C82C00", "FF7858", "FA9E00"]
 BUILDINGS = [BLACK, "203878", "6888D0", "FFE8A0"]
 STONE = [BLACK, "606060", "A8A8A8", "FFCB9B"]
 STEEL = [BLACK, "405890", "90A8D0", WHITE]
+DARK = "081048"                                  # in place of black where Darkwing stands in front of it
 
-LAST_BOSS = [
+LAST_BOSS = tinted([
     TEXT, HEARTS, STEEL, [BLACK, "A04000", "F09030", "FFE8B0"], [BLACK, "702828", "B86850", "FFC0A0"], [BLACK, "006838", "30B070", "D0FFE0"],
-    [BLACK, "602090", "B060E0", "FFD0FF"]]
-NIGHT = [
+    [BLACK, "602090", "B060E0", "FFD0FF"]], DARK)
+NIGHT = tinted([
     TEXT, [BLACK, "A04800", "F0A030", "FFE8A0"], [BLACK, "703010", "B87840", "F8D098"], DUSK, [BLACK, "203878", "6888D0", "E0ECFF"],
-    BUILDINGS, BUILDINGS, TEXT]
+    BUILDINGS, BUILDINGS, TEXT], DARK)
 RESULTS = [DUSK, TEXT, TEXT, DUSK, DUSK, DUSK, DUSK, TEXT]
 MAP = [
     ["0018B8", "2850C0", "88B8F8", "53AEFF"], STONE, [BLACK, "0018B8", "4060E0", WHITE], [BLACK, "006000", "209000", "A8A8A8"], STONE,
     STONE]
 ENDING = [TEXT, [BLACK, "3018A0", "7048D8", "FFF0B0"], [BLACK, "C82000", "F89000", "FFE848"], DUSK, TEXT, TEXT, TEXT, TEXT]
-BONUS = [
+BONUS = tinted([
     TEXT, HEARTS, [BLACK, "2858C8", "58B0FF", WHITE], [BLACK, "A04818", "E89850", "FFE8C0"], [BLACK, "006838", "30A060", "D0F8D0"], STEEL,
-    [BLACK, "585868", "58B0FF", WHITE], [BLACK, "A05000", "F8B000", "FFF0A0"]]
+    [BLACK, "585868", "58B0FF", WHITE], [BLACK, "A05000", "F8B000", "FFF0A0"]], DARK)
 
 LETTERS, PORTRAIT_BARS, JOB_WELL_DONE = 0xC2, 0xEB, 0xEF
 # The palette number of each tile. The title and the portrait of the opening have the tiles with a dot, and all of $e4, $e5 and $ec.

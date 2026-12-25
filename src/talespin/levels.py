@@ -12,6 +12,7 @@ from talespin.art import COLUMNS, ROWS, SET_TILES, pack, packed_size, room_layou
 from tools import BLACK, WHITE, cell, encode_tile, flood, letters, offset, picture
 
 SKY = "53AEFF"
+DARK = "081048"                                  # of the caves: the outlines of the planes are black
 BANK = 7
 COAST, WRECK, STADIUM, CITY, CAVE, ICE_CAVE, MOUNTAINS, IRON_VULTURE = 0x4000, 0x460A, 0x4BBC, 0x4F97, 0x5A53, 0x6575, 0x6C0E, 0x6F71
 MACHINE, CROCODILE, TAIL = 0x53FE, 0x6019, 0x74F6   # the ends of the city, the cave and the Iron Vulture
@@ -34,13 +35,13 @@ PALETTES = {
         "R": [SKY, "F0A060", "B04018", BLACK], "B": [SKY, "F0E8FF", "8070C8", BLACK], "X": [SKY, "3868D8", "2848A8", BLACK],
         "L": [SKY, "C0C8F8", "8890D8", BLACK]},
     CAVE: {
-        "S": [BLACK, "5070F8", "2828B0", BLACK], "R": [BLACK, "F0A078", "984020", BLACK], "Q": ["E8F8E0", "90B890", "486050", BLACK],
-        "W": [BLACK, "F8D088", "A06028", BLACK], "T": [BLACK, "A0E048", "188028", BLACK], "L": [BLACK, "90A0C0", "485888", BLACK],
-        "G": ["FFE8A0", "E8A820", "985800", BLACK], "P": [BLACK, "C0D8B8", "587868", BLACK]},
+        "S": [DARK, "5070F8", "2828B0", BLACK], "R": [DARK, "F0A078", "984020", BLACK], "Q": ["E8F8E0", "90B890", "486050", BLACK],
+        "W": [DARK, "F8D088", "A06028", BLACK], "T": [DARK, "A0E048", "188028", BLACK], "L": [DARK, "90A0C0", "485888", BLACK],
+        "G": ["FFE8A0", "E8A820", "985800", BLACK], "P": [DARK, "C0D8B8", "587868", BLACK]},
     ICE_CAVE: {
-        "S": ["080830", "2848A8", "4070D0", BLACK], "I": ["080830", "58D8F8", "1870C0", "404860"],
-        "M": ["080830", "F0F8FF", "6090D0", "203060"], "Z": ["080830", "F8B048", "B06000", BLACK],
-        "N": ["080830", "F0F8FF", "6090D0", "203060"]},
+        "S": [DARK, "2848A8", "4070D0", BLACK], "I": [DARK, "58D8F8", "1870C0", "404860"],
+        "M": [DARK, "F0F8FF", "6090D0", "203060"], "Z": [DARK, "F8B048", "B06000", BLACK],
+        "N": [DARK, "F0F8FF", "6090D0", "203060"]},
     MOUNTAINS: {
         "S": [SKY, "D0ECFF", "60A0E0", BLACK], "M": [WHITE, "A0C8F0", "4868B8", "182048"], "E": [SKY, WHITE, "4868B8", "182048"],
         "Z": [SKY, "F8B048", "B06000", BLACK], "N": [SKY, "D0ECFF", "2898C8", "104060"]},
@@ -52,8 +53,8 @@ PALETTES = {
         "R": [SKY, "F08868", "C82818", BLACK], "r": ["FFE8D8", "F08868", "C82818", BLACK], "E": [SKY, WHITE, "8890B0", BLACK],
         "Y": [SKY, "F8D038", "C07818", BLACK], "y": ["FFF8C8", "F8D038", "C07818", BLACK]},
     CROCODILE: {
-        "S": [BLACK, "5070F8", "2828B0", BLACK], "C": [BLACK, "98C840", "388028", BLACK], "b": ["F8F0D8", "D0B888", "806848", BLACK],
-        "c": ["F0F8B0", "98C840", "388028", BLACK], "T": [BLACK, "A0E048", "188028", BLACK], "B": [BLACK, "D0B888", "806848", BLACK],
+        "S": [DARK, "5070F8", "2828B0", BLACK], "C": [DARK, "98C840", "388028", BLACK], "b": ["F8F0D8", "D0B888", "806848", BLACK],
+        "c": ["F0F8B0", "98C840", "388028", BLACK], "T": [DARK, "A0E048", "188028", BLACK], "B": [DARK, "D0B888", "806848", BLACK],
         "G": ["FFE8A0", "E8A820", "985800", BLACK]},
     TAIL: {
         "S": [SKY, "D0ECFF", "60A0E0", BLACK], "H": [SKY, "C0C8D8", "687890", BLACK], "B": [SKY, "F8B030", "C07018", BLACK],

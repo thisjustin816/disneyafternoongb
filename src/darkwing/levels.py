@@ -4,7 +4,7 @@ A palette lists its colors for tile values 0 to 3, which the game shows from dar
 import numpy as np
 
 from engine.graphics import SET_TILES, tile_set
-from tools import BLACK, WHITE, flood, letters
+from tools import BLACK, WHITE, flood, letters, tinted_by_name
 
 HUD = [BLACK, "585858", "A8A8A8", WHITE]
 HEARTS = [BLACK, "980018", "F02838", WHITE]
@@ -13,6 +13,8 @@ NAVY = "0828A8"
 # The levels by their first background set. The second set of each has the next number.
 BRIDGE, CITY, SEWER, FOREST, DOCKS, TOWER, SHIP = LEVELS = 0xC0, 0xC3, 0xC6, 0xE0, 0xCA, 0xC8, 0xCC
 
+# What each level and its status bar have in place of black
+DARK = {BRIDGE: "081048", CITY: "200840", SEWER: "082820", FOREST: "081048", DOCKS: "081048", TOWER: "200840", SHIP: "081048"}
 PALETTES = {
     BRIDGE: {
         "S": [BLACK, NAVY, "7098FF", WHITE], "O": [BLACK, "804000", "F89000", "FFE8B0"], "I": [BLACK, "4070D8", "88B8F8", "D0F0FF"],
@@ -65,7 +67,7 @@ HEART = 0x2C, 0x2D, 0x3C, 0x3D                  # the full heart, in the second 
 
 
 def level_palettes(level):
-    return {"H": HUD, "Z": HEARTS, **PALETTES[level]}
+    return tinted_by_name({"H": HUD, "Z": HEARTS, **PALETTES[level]}, DARK[level])
 
 
 def palette_numbers():
