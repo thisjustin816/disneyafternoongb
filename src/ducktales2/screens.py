@@ -8,7 +8,8 @@ from tools import box, cell
 COLORS = {
     "sky": "0D57FF", "navy": "2400B8", "white": "FFFFFF", "peach": "FFCB9B", "gold": "FA9E00", "red": "D02800", "black": "000000",
     "eye": "A8E0FF", "sea": "9085FF", "foam": "E8E8FF", "sand": "FA9E00", "green": "00A000", "leaf": "43F611", "cream": "FFD59A",
-    "light": "FFF4D8", "gray 1": "A8A8A8", "gray 2": "606060"}
+    "light": "FFF4D8", "gray 1": "A8A8A8", "gray 2": "606060",
+    "night": "081048"}
 LIGHT, MIDDLE, DARK, OUTLINE = range(4)         # tile values
 LETTERS = 0xC4                                  # the set with the letters keeps the colors of its scene
 
@@ -21,7 +22,7 @@ TITLE_PALETTES = palettes(
     T="sky, peach, navy, white", B="sky, white, navy, black", R="sky, gold, red, black", O="sky, peach, gold, black",
     W="sky, white, peach, black", H="sky, white, red, black", K="sky, white, gold, black", E="gold, white, eye, black")
 MAP_PALETTES = palettes(
-    X="black, gray 2, gray 1, white", F="white, gray 1, gray 2, black", A="foam, sand, sea, black", G="leaf, sand, green, black",
+    X="night, gray 2, gray 1, white", F="white, gray 1, gray 2, black", A="foam, sand, sea, black", G="leaf, sand, green, black",
     D="light, sand, cream, black", I="sand, cream, sea, black")
 
 TITLE_LAYOUT, TITLE_SETS = 0x14EF7, (0xC6, 0xC7, LETTERS, 0xC5)

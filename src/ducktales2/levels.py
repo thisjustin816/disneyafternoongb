@@ -2,7 +2,7 @@
 
 A palette lists its colors for tile values 0 to 3, which the game shows from dark to light. H is the status bar, Z the hearts and
 other red things in it."""
-from tools import BLACK, WHITE, grid, ranges
+from tools import BLACK, WHITE, grid, ranges, tinted_by_name
 from engine.graphics import SET_TILES, tile_set
 
 HUD = [BLACK, "585858", "A8A8A8", WHITE]
@@ -11,6 +11,8 @@ HEARTS = [BLACK, "F89000", "E01800", WHITE]
 # The lands by their first background set. The second set of each has the next number.
 NIAGARA, SHIP, EGYPT, SCOTLAND, CASTLE, LAST_SHIP = LANDS = 0xC0, 0xC8, 0xCB, 0xCD, 0xE0, 0xE2
 
+# What each land and its status bar have in place of black
+DARK = {NIAGARA: "081048", SHIP: "081048", EGYPT: "200840", SCOTLAND: "102038", CASTLE: "200840", LAST_SHIP: "081048"}
 PALETTES = {
     NIAGARA: {
         "K": [BLACK, "003C78", "53AEFF", WHITE], "W": [BLACK, "7868E0", "C0B8FF", WHITE], "B": [BLACK, "503000", "886000", "C09840"],
@@ -99,11 +101,11 @@ def land_palettes(land):
     result[first] = rest.pop(first)
     if block := BLOCKS.get(land):
         result[block] = rest.pop(block)
-    return result | rest
+    return tinted_by_name(result | rest, DARK[land])
 
 
 def flooded_palettes():
-    return land_palettes(SCOTLAND) | FLOODED_COLORS
+    return land_palettes(SCOTLAND) | tinted_by_name(FLOODED_COLORS, DARK[SCOTLAND])
 
 
 def palette_numbers(rom):

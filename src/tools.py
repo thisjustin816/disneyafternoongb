@@ -69,6 +69,16 @@ def color_word(color):
     return red | green << 5 | blue << 10
 
 
+def tinted(palettes, dark):
+    """A list of palettes with a dark color in place of black. Outlines and dark parts of the figures, such as Scrooge's hat, are black and would
+    disappear in front of a black background."""
+    return [[dark if color == BLACK else color for color in palette] for palette in palettes]
+
+
+def tinted_by_name(palettes, dark):
+    return dict(zip(palettes, tinted(palettes.values(), dark)))
+
+
 def words(values):
     return b"".join(value.to_bytes(2, "little") for value in values)
 

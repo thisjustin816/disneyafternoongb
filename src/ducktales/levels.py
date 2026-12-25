@@ -4,11 +4,13 @@ A palette lists its colors for tile values 0 to 3, which the game shows from dar
 import numpy as np
 
 from ducktales.art import floors, video_number, video_tiles
-from tools import BLACK, WHITE, cell, flood, grid
+from tools import BLACK, WHITE, cell, flood, grid, tinted_by_name
 
 HUD = [BLACK, "585858", "A8A8A8", WHITE]
 HEARTS = [BLACK, "585858", "E01800", WHITE]
 AMAZON, HIMALAYAS, TRANSYLVANIA, MINES, MOON = LEVELS = 0x38, 0x39, 0x3A, 0x3B, 0x3C        # the background set of each
+# What each level and its status bar have in place of black
+DARK = {AMAZON: "082820", TRANSYLVANIA: "200840", MINES: "102038", HIMALAYAS: "081048", MOON: "081048"}
 PALETTES = {
     AMAZON: {
         "L": ["003000", "007800", "28C000", "0D57FF"], "T": ["381800", "804000", "40A000", "0D57FF"],
@@ -24,8 +26,8 @@ PALETTES = {
         "N": [BLACK, "2070E0", "50A8FF", WHITE], "S": [BLACK, "484858", "A0A0B0", WHITE], "I": [BLACK, "0050A8", "38B0E8", "C0F8FF"],
         "O": [BLACK, "804800", "50A8FF", "F0C070"]},
     MOON: {
-        "U": [BLACK, "101860", "2048A8", "5080E0"], "P": [BLACK, "0D40D0", "58A0F8", WHITE], "G": [BLACK, "006800", "20A828", "C0F8B0"],
-        "S": [BLACK, "484848", "808080", "C0C0C0"], "O": [BLACK, "101860", "E88800", "FFE0A0"], "E": [BLACK, "101860", "D03020", WHITE]},
+        "U": [BLACK, "182878", "2048A8", "5080E0"], "P": [BLACK, "0D40D0", "58A0F8", WHITE], "G": [BLACK, "006800", "20A828", "C0F8B0"],
+        "S": [BLACK, "484848", "808080", "C0C0C0"], "O": [BLACK, "182878", "E88800", "FFE0A0"], "E": [BLACK, "182878", "D03020", WHITE]},
 }
 LETTERS = {
     AMAZON: grid("""
@@ -81,7 +83,7 @@ SOLID_TILES = {AMAZON: {(6, 7): "H", (7, 7): "L"}, TRANSYLVANIA: {(6, 7): "P"}, 
 
 
 def level_palettes(level):
-    return {"H": HUD, "Z": HEARTS, **PALETTES[level]}
+    return tinted_by_name({"H": HUD, "Z": HEARTS, **PALETTES[level]}, DARK[level])
 
 
 def palette_numbers(level):
