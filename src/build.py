@@ -189,7 +189,7 @@ def collection():
 
 def read_roms(paths):
     """{name: the ROM}, whatever the order of the files"""
-    games = {game["sha256"]: game for game in collection()["games"]}
+    games = {game["sha256"]: game for game in collection()["games"] if game.get("system") != "NES"}
     roms = {}
     for path in paths:
         data = Path(path).read_bytes()
@@ -205,7 +205,7 @@ def read_roms(paths):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("roms", nargs="+", type=Path, metavar="ROM", help="the four original ROMs, in any order")
-    parser.add_argument("-o", "--output", type=Path, default=Path(collection()["output"]))
+    parser.add_argument("-o", "--output", type=Path, default=Path("four-games.gbc"))
     args = parser.parse_args()
     rom = build(read_roms(args.roms))
     args.output.write_bytes(rom)

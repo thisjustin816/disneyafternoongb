@@ -21,6 +21,28 @@
 | 2 | Scripts, save | DuckTales' save stays here |
 | 3 | | Color code, one save for each game |
 
+The ROM that the web page makes also has both Rescue Rangers games:
+
+| ROM banks | Contents |
+| --- | --- |
+| `$06`-`$0B` | Pictures of the menu |
+| `$34`-`$35`, `$3A`-`$3B` | The RAM images of Rescue Rangers and Rescue Rangers 2 |
+| `$36`, `$39` | Their title music for the menu, and their saves |
+| `$40`-`$5D` | Pictures of the questions about a save |
+| `$61`-`$99`, `$A1`-`$DA` | Rescue Rangers, Rescue Rangers 2 |
+
+## Rescue Rangers on the page
+
+Both games are ports of the NES games. Their 6502 code is translated to Game Boy code, and their art is made smaller: scenery to three quarters of its size, figures to about five sixths.
+
+A patch alone would have to carry that code and art, because little of it matches the NES ROMs byte for byte. So `docs/rangers.js` makes both from the player's ROMs, and the patch then reads the result as part of its source. `docs/rangers.json` tells it what to do:
+
+- `art` says which rows and columns each tile or figure loses. It also has the few tiles that are drawn by hand.
+- `sequences` lists the Game Boy instructions that each NES instruction can become.
+- `code` says which of them every instruction of the games uses, and gives the addresses that the linker chose.
+
+The patch has the rest: the ports' own drawing code and lookup tables, and the menu's pictures.
+
 ## Moving a fixed bank to RAM
 
 Every game expects its own first 16 KiB at `$0000`, but a mapper only switches the second half of the ROM area. So the first bank of each game is taken apart, and its code and data go to 8 KiB banks of cartridge RAM. The loader copies them there when the game starts. DuckTales uses three such banks. The other games use two, and a few free places in work RAM.
