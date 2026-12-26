@@ -44,4 +44,5 @@ def tables(rom):
     number, tile, pixels = BONUS_WALL
     redrawn[number] = [(tile, pixels)]
     scene_of = {number: scene for scene, number in enumerate(SCENES)}
-    return pack(rows, redrawn, scene_of, [scene_bytes(*scene) for scene in SCENES.items()], sprites.second_tiles(rom), behind)
+    return pack(rows, redrawn, scene_of, [scene_bytes(*scene) for scene in SCENES.items()], sprites.second_tiles(rom),
+                sprites.shaded(rom).values(), behind)

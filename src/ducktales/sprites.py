@@ -139,6 +139,7 @@ FEW_RED = {
 # Red pixels at the edge of a beak that turn black, and the rows of his face when he loses his balance: its gray turns white.
 TO_BLACK = {0x08: "6-7:0-7", 0x12: "6-7:0-7", 0x26: "0:0-7", 0x52: "7:0-7", 0x5E: "0:0-7"}
 TO_WHITE = {0x60: 8, 0x62: 8, 0x63: 8, 0x72: 2, 0x73: 1}
+RED_GEM = 0x6F, 0x7F         # the big gem: in the game's second palette it is worth more, and red
 OUTLINE, COLORED, LIGHT = 1, 2, 3               # tile values
 
 
@@ -181,9 +182,12 @@ def set_of(tile):
 
 
 def palette_numbers(number):
-    """A byte for each tile of a set: the palette, and bit 7 if it is drawn twice"""
+    """A byte for each tile of a set: the palette, bit 7 if it is drawn twice, and bit 3 if it is red in the game's second palette"""
     row = [ORDER.index(letter) for letter in LETTERS.get(number, ["R"] * 64)]
     for tile in ORANGE:
         if set_of(tile) == number:
             row[tile // 16 * 8 + tile % 8] |= 0x80
+    for tile in RED_GEM:
+        if set_of(tile) == number:
+            row[tile // 16 * 8 + tile % 8] |= 0x08
     return row

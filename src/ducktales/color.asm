@@ -194,9 +194,46 @@ sprite:
   inc l
   ldh a,[$ffa8]
   and $f0
-  res 7,d
+  bit 3,d                       ; a gem, which is red in the game's second palette
+  jr z,.plain
+  res 3,d
+  bit 4,a
+  jr z,.plain
+  ld d,0
+.plain: res 7,d
   or d
   ld [hl],a
+  ld a,[$c1a1]
+  cp $9c
+  ret nz
+; The list holds 40 sprites and is full: take all second sprites away and close the gaps, or characters that come later would lose
+; pieces.
+  ld hl,$c000
+  ld d,h
+  ld e,l
+.n: inc l
+  inc l
+  inc l
+  bit 3,[hl]                    ; only second sprites use video bank 1
+  jr nz,.next
+  dec l
+  dec l
+  dec l
+  REPT 3
+    ld a,[hl+]
+    ld [de],a
+    inc e
+  ENDR
+  ld a,[hl]
+  ld [de],a
+  inc e
+.next: inc l
+  ld a,l
+  cp $a0
+  jr c,.n
+  ld a,e
+  sub 4                 ; the game adds the sprite that has just been written
+  ld [$c1a1],a
   ret
 ; one tile set is in (b = its number in the bank, c = its place): colors of its sprites, and redrawn tiles
 loaded:

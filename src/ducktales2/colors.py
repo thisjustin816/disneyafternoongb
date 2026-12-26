@@ -93,10 +93,12 @@ def tables(rom):
     # Sets that replace a part of a level's own
     rows[LETTERS][0x1C:0x20] = rows[levels.SCOTLAND + 1][0x28:0x2C]
     second, face, orange = sprites.scrooge(rom)
-    rows = sprites.palette_numbers(second, orange) | rows
+    copies = sprites.shaded(rom)
+    rows = sprites.palette_numbers(second, orange, copies) | rows
     add({}, face, [])
     sprite_pages = [sprite_page(number) for number in range(len(SCENES))]
     distinct = list(dict.fromkeys(sprite_pages))      # most scenes have the same sprite colors
-    text = pack(rows, redrawn, SCENE_OF, [*map(background_page, SCENES), *distinct], sprites.second_tiles(second))
+    text = pack(rows, redrawn, SCENE_OF, [*map(background_page, SCENES), *distinct], sprites.second_tiles(second),
+                [(address, pixels) for address, pixels, _ in copies.values()])
     numbers = ", ".join(f"HIGH(T_PAL)+{len(SCENES) + distinct.index(colors)}" for colors in sprite_pages)
     return f"{text}SPRITE_PAGES: db {numbers}\n"

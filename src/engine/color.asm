@@ -18,6 +18,7 @@ LOAD "ramcode",SRAM[$A000]
   jp STATI
   reti
   ds 2,0
+  jp full                         ; $a01d
 scene: db 0                       ; whose colors to show
 shown: db $ff                     ; whose colors are in the palettes, and at which brightness
 shownl: db $ff
@@ -29,8 +30,10 @@ thin:
   ret c
   ld d,a
   ld hl,$c003
-.o: bit 3,[hl]                    ; only second sprites use video bank 1
-  jr z,.next
+.o: ld a,[hl]
+  and $18                         ; a second sprite uses video bank 1, and so does a shaded copy, which keeps bit 4
+  cp $08
+  jr nz,.next
   push hl
   ld a,l
   sub 3
@@ -74,6 +77,36 @@ thin:
   ld l,a
   cp d
   jr c,.o
+  ret
+; The list holds 40 sprites and is full: take all second sprites away and close the gaps, or characters that come later would lose
+; pieces. Returns hl = the new end.
+full:
+  ld hl,$c000
+  ld d,h
+  ld e,l
+.n: inc l
+  inc l
+  inc l
+  ld a,[hl]
+  and $18
+  cp $08                        ; a second sprite, as above
+  jr z,.next
+  dec l
+  dec l
+  dec l
+  REPT 3
+    ld a,[hl+]
+    ld [de],a
+    inc e
+  ENDR
+  ld a,[hl]
+  ld [de],a
+  inc e
+.next: inc l
+  ld a,l
+  cp $a0
+  jr c,.n
+  ld l,e
   ret
 ; map the bank with the tables; the interrupt handler maps back what the shadow says
 tables_in:
@@ -464,7 +497,23 @@ boot:
   jr nz,.w
   jr .v
 .x:
+  ld hl,T_COPIES
+.y: ld a,[hl+]
+  and a
+  jr z,.z2
+  ld d,a
+  ld a,[hl+]
+  ld e,a
+  ld b,16
+.u: ld a,[hl+]
+  ld [de],a
+  inc de
+  dec b
+  jr nz,.u
+  jr .y
+.z2:
   IF DEF(PORTRAIT_MODE)
+  ld hl,T_BEHIND
   ld de,$9000+16*PORTRAIT_TILES
   ld bc,16*18
 .f: ld a,[hl+]
