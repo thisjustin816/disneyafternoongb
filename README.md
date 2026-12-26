@@ -1,4 +1,4 @@
-# Disney Afternoon DX
+# The Disney Afternoon Collection
 
 Four Game Boy games in one Game Boy Color ROM, all in full color and with saves:
 
@@ -31,7 +31,7 @@ The build needs Python 3.11 or later with NumPy and Pillow, [RGBDS](https://rgbd
 ```bash
 git clone --recursive https://github.com/thisjustin816/disneyafternoongb
 cd disneyafternoongb
-python3 src/build.py ducktales.gb ducktales2.gb talespin.gb darkwing.gb -o "Disney Afternoon DX.gbc"
+python3 src/build.py ducktales.gb ducktales2.gb talespin.gb darkwing.gb -o "The Disney Afternoon Collection.gbc"
 ```
 
 The order of the ROMs does not matter. After a change, remake the patch that the web page applies:

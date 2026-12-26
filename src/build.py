@@ -62,7 +62,7 @@ MUSIC = {"ducktales": (0x02, 0x402F, 0x4029, 0xFFA9, 0x48), "ducktales2": (0x13,
          "talespin": (0x25, 0x4000, 0x4003, 0xDFE0, 1), "darkwing": (0x1B, 0x4000, 0x4003, 0xFF8F, 1)}
 COLOR_BANK_OFFSET = 0x1C                        # the loader finds a color bank at half the image bank's number plus this
 ROM_BYTES = 0x200000
-HEADER = b"DISNEYDX", 0xC0, 0x1B, 6, 3          # for the Game Boy Color only; MBC5 with RAM and a battery, 2 MiB, 32 KiB
+HEADER = b"DISNEY AFT", 0xC0, 0x1B, 6, 3        # for the Game Boy Color only; MBC5 with RAM and a battery, 2 MiB, 32 KiB
 SHARED_ENGINE = "engine/color.asm", "start.asm"
 
 
