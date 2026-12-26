@@ -6,7 +6,7 @@ NOP = ["nop"]
 RSTS = {0x00: 0x00, 0x08: 0x10, 0x10: 0x18, 0x18: 0x20, 0x20: 0x28}
 
 # The color code's entries, from color.asm
-SET_LOADED, PART_LOADED, SCREEN_ON, FLUSH, THIN, MODE_STARTS = 0xA000, 0xA003, 0xA006, 0xA009, 0xA00C, 0xA010
+SET_LOADED, PART_LOADED, SCREEN_ON, FLUSH, THIN, MODE_STARTS, FULL = 0xA000, 0xA003, 0xA006, 0xA009, 0xA00C, 0xA010, 0xA01D
 
 
 def interpreter_edits(start, call, after_pointer, to_address):
@@ -146,7 +146,9 @@ def stubs(vblank, clear, free, enter, loop, copy, colors, attributes, tile_color
             ldh a,[${cursor:04x}]
             ret""")),
         # A sprite tile whose table entry has bit 7 is drawn twice: first the same tile number in video bank 1, in the palette in
-        # bits 4-6. The list ends at $9f.
+        # bits 4-6. The list ends at $9f, and when it is full the second sprites make room.
+        # The game draws a figure darker with its second palette (attribute bit 4). A table entry with bit 3 has a copy of its tile in
+        # those shades in video bank 1, for the palette in bits 4-6.
         "sprite": (WORK, lines(f"""sprite:
             ld a,[de]
             ld [hl],a
@@ -165,6 +167,7 @@ def stubs(vblank, clear, free, enter, loop, copy, colors, attributes, tile_color
             ld a,l
             cp $9b
             jr nc,sp1
+            res 4,c
             inc l
             ld a,b
             swap a
@@ -189,9 +192,26 @@ def stubs(vblank, clear, free, enter, loop, copy, colors, attributes, tile_color
             sp1:
             inc l
             ld a,b
+            bit 3,b
+            jr z,sp2
+            bit 4,c
+            jr z,sp2
+            swap a
             and $07
+            or $08
+            jr sp3
+            sp2:
+            and $07
+            sp3:
             or c
             ld [hl+],a
+            ld a,l
+            cp $a0
+            ret nz
+            push de
+            ld hl,${FULL:04x}
+            call far3
+            pop de
             ret""")),
         "h_mode": (WORK, lines(f"""h_mode:
             ld [$c500],a
