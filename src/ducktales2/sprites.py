@@ -13,8 +13,9 @@ from tools import BLACK, WHITE, letters, points
 PALETTES = {
     "R": [BLACK, "D82000", WHITE], "O": [BLACK, "F89000", WHITE], "Y": [BLACK, "E8B000", "FFF8C0"], "K": [BLACK, "B05800", "FFD8A0"],
     "M": [BLACK, "8088A0", WHITE], "B": [BLACK, "2868F8", WHITE], "P": [BLACK, "F07098", WHITE], "G": [BLACK, "18A000", "F0FFC0"]}
-# A scene can use other colors for a letter.
-IN_SCENE = {4: {"P": [BLACK, "9038C8", WHITE]}, 8: {"P": [BLACK, "A8E0FF", WHITE]}}
+# A scene can use other colors for a letter. In the castle only gems are blue, and their outline and highlight are the two grays of the
+# armor on the wall.
+IN_SCENE = {4: {"P": [BLACK, "9038C8", WHITE], "B": ["484858", "2868F8", "A0A0B0"]}, 8: {"P": [BLACK, "A8E0FF", WHITE]}}
 ORDER = list(PALETTES)
 
 SCROOGE, SCROOGE_MORE, PORTRAIT = 0x80, 0x81, 0xA0
@@ -41,6 +42,13 @@ EYE = {0x0C: "3-7:6"}               # in his portrait the second sprite is his e
 FEW = 6
 # Gray shading on his face that becomes white
 SHADING = {0x18: "6-7:0-7", 0x19: "6-7:0-7", 0x1B: "0-2:0-7", 0x1C: "0-2:0-7", 0x1F: "5-7:0-7"}
+
+# A suit of armor in the castle stands in the game's second palette, as dim as the ones on the wall, until it wakes up:
+# {(set, tile): tile number in the level}
+ARMOR = {**{(0x86, tile): tile + 0x66 for tile in range(0x32, 0x40)}, **{(0x87, tile): tile + 0xA6 for tile in range(0x0A)}}
+DIM = np.array([0, 0, 1, 3])                # the new value for each tile value, for palette B
+# The gem that is worth five times as much is the same picture in the second palette. It is red.
+RED_GEM = 0x33, 0x34
 
 
 def scrooge(rom):
@@ -122,14 +130,25 @@ def set_letters(orange):
     }
 
 
-def palette_numbers(second, orange):
-    """{set: a byte for each tile}: the palette in bits 0-2 and, if it is drawn twice, bit 7 and the second one's palette in bits 4-6"""
+def shaded(rom):
+    """{(set, tile): (address, pixels, letter)} of the shaded copies in video bank 1"""
+    result = {(SCROOGE_MORE, tile): (TILES_AT[SCROOGE_MORE] + 16 * tile, tile_set(rom, SCROOGE_MORE)[tile], "R") for tile in RED_GEM}
+    for (number, tile), place in ARMOR.items():
+        result[number, tile] = 0x8000 + 16 * place, DIM[tile_set(rom, number)[tile]], "B"
+    return result
+
+
+def palette_numbers(second, orange, copies):
+    """{set: a byte for each tile}: the palette in bits 0-2 and, if it is drawn twice, bit 7 and the second one's palette in bits
+    4-6. Bit 3 and a palette in bits 4-6 if it has a shaded copy."""
     result = {}
     for number, row in set_letters(orange).items():
         result[number] = [ORDER.index(letter) for letter in row]
         for tile in range(SET_TILES):
             if (number, tile) in second:
                 result[number][tile] |= 0x80 | ORDER.index(second[number, tile][0]) << 4
+    for (number, tile), (_, _, letter) in copies.items():
+        result[number][tile] |= 0x08 | ORDER.index(letter) << 4
     return result
 
 

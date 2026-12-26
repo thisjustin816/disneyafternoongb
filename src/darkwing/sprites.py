@@ -30,6 +30,11 @@ BEAK = {
     (OPENING, 0x17): "5-7:0-7", (OPENING_2, 0x0C): "0:0-7", (OPENING_2, 0x0A): "0:5-7", (OPENING_3, 0x01): "1:7",
     (OPENING_3, 0x03): "1:0-2"}
 
+# Tiles that the game also shows in its second palette. Things to pick up blink black before they disappear.
+PICKUPS = range(0x07, 0x08), range(0x24, 0x40)
+# On the map the sign of the chosen level is gray: {(set, tile): tile number on the map}
+SIGN = {**{(0xA1, 0x36 + tile): 0x16 + tile for tile in range(6)}, (0xA3, 0x3C): 0x3C}
+
 
 def set_letters():
     """{set: the letters of its tiles}"""
@@ -80,11 +85,26 @@ def second(rom):
     return result
 
 
+def shaded(rom):
+    """{(set, tile): (address, pixels)} of the shaded copies in video bank 1"""
+    result = {}
+    for tile in (tile for group in PICKUPS for tile in group):
+        pixels = tile_set(rom, DARKWING_MORE)[tile]
+        result[DARKWING_MORE, tile] = TILES_AT[DARKWING_MORE] + 16 * tile, np.where(pixels > 0, 1, 0)
+    for (number, tile), place in SIGN.items():
+        pixels = tile_set(rom, number)[tile]
+        result[number, tile] = 0x8000 + 16 * place, np.where(pixels == 3, 2, pixels)
+    return result
+
+
 def palette_numbers(rom):
-    """{set: a byte for each tile}: the palette in bits 0-2 and, if it is drawn twice, bit 7 and the second one's palette in bits 4-6"""
+    """{set: a byte for each tile}: the palette in bits 0-2 and, if it is drawn twice, bit 7 and the second one's palette in bits
+    4-6. Bit 3 and a palette in bits 4-6 if it has a shaded copy."""
     result = {number: [ORDER.index(letter) for letter in row] for number, row in set_letters().items()}
     for number, tile in second(rom):
         result[number][tile] |= 0x80 | ORDER.index("O") << 4
+    for number, tile in shaded(rom):
+        result[number][tile] |= 0x08 | ORDER.index("M") << 4
     return result
 
 
