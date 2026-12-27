@@ -1,6 +1,6 @@
-; Title screen and menu of the color cartridge. Everything up to the launch runs from work RAM, because it maps the picture banks and
-; the banks of the games' sound code. The menu's pictures are loaded into the hidden half of video RAM (tiles in bank 0 or 1, map at
-; $9800 or $9C00), so the screen doesn't blank between them.
+; Title screen and menu of the color cartridge. A cartridge with one game has only the questions about its save. Everything up to the
+; launch runs from work RAM, because it maps the picture banks and the banks of the games' sound code. The menu's pictures are loaded
+; into the hidden half of video RAM (tiles in bank 0 or 1, map at $9800 or $9C00), so the screen doesn't blank between them.
 ;
 ; The sound code of the games has its memory in $C000-$CFFF or in $DE00-$DFFF, so everything here is between the two.
 DEF CUR   EQU $d000   ; selected game
@@ -174,6 +174,15 @@ main:
   ldh [$ff43],a
   dec a
   ld [PLAYS],a                    ; none
+IF GAMES == 1                     ; start the game, or ask about its save
+  call saved
+  jr nz,menu.start
+  call sync
+  call white
+  xor a
+  call play
+  jp menu.go
+ELSE
   call sync
   call white
   ld a,PIX
@@ -222,7 +231,9 @@ title:
   jr z,title
   call vblank
   call white
+ENDC
 menu:
+IF GAMES > 1
   ld a,[CUR]
   ld hl,PLAYS
   cp [hl]
@@ -256,6 +267,7 @@ menu:
 .before: dec a
 .st: ld [CUR],a
   jr menu
+ENDC
 .go: call saved
   jr nz,.start
   ld [WANT],a
@@ -293,7 +305,11 @@ menu:
 .back:
   ld a,[WANT]
   cp KEEP
+IF GAMES == 1
+  jr c,.key
+ELSE
   jp c,menu
+ENDC
 .unsure: ld a,ERASE
   jr .set
 .picked:
@@ -311,7 +327,11 @@ menu:
   jr nz,.start
   ld l,0                          ; without its mark it is not a save
   ld [hl],l
+IF GAMES == 1
+  jr .start
+ELSE
   jp menu
+ENDC
 .resume: dec l                    ; the byte the games look at
   ld [hl],$5a
 .start: ld a,4
@@ -484,6 +504,7 @@ white:                            ; all background palettes, in the vertical bla
   dec b
   jr nz,.p
   ret
+IF GAMES > 1
 ; Show the title screen's colors during a frame, from the start of the vertical blank up to line MOVING (hicolor.py). At double speed, a
 ; line leaves 142 cycles between two times that the LCD reads the palettes, and four of them take 112. They have to stay in step with
 ; the lines, so interrupts stay off, and halt waits for each horizontal blank.
@@ -529,6 +550,7 @@ ENDR
   ld h,a
   ld sp,hl
   ret
+ENDC
 ; A = picture. Loads it in five frames and shows it in the sixth.
 show:
   add PIX

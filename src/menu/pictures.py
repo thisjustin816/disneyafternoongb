@@ -29,7 +29,7 @@ PROMPT_ROW = 16
 
 
 # The questions for a game with a save, in the place of the menu's four lines: the lines, and the marked one. menu.asm numbers them in
-# this order. Most of the letters come from the menu.
+# this order.
 START = "CONTINUE", "NEW GAME", "ERASE SAVE"
 SURE = "ERASE SAVE?", "NO", "YES"
 QUESTIONS = (START, 0), (START, 1), (START, 2), (SURE, 1), (SURE, 2)
@@ -38,6 +38,9 @@ MENU_ROWS = {"DUCKTALES": 12, "TALESPIN": 14, "DARKWING": 15}
 MENU_COLUMN, ANSWER_ROW, ANSWER_COLUMN, ARROW_ROW, ARROW_COLUMN = 4, 12, 5, 11, 3       # in tiles; the arrow is in front of the chosen line
 CHOSEN, NOT_CHOSEN = "gold", "white"
 DRAWN = {
+    "B": "........ ######.. ##...##. ##...##. ######.. ##...##. ##...##. ######..",
+    "F": "........ #######. ##...... ##...... ######.. ##...... ##...... ##......",
+    "H": "........ ##...##. ##...##. ##...##. #######. ##...##. ##...##. ##...##.",
     "O": "........ .#####.. ##...##. ##...##. ##...##. ##...##. ##...##. .#####..",
     "M": "........ ##...##. ###.###. #######. ##.#.##. ##...##. ##...##. ##...##.",
     "V": "........ ##...##. ##...##. ##...##. ##...##. .##.##.. ..###... ...#....",
@@ -55,13 +58,19 @@ def read_picture(name):
     return np.array([[names["%02X%02X%02X" % tuple(pixel)] for pixel in row] for row in pixels], object)
 
 
-def question(picture, place, lines, marked):
-    """The menu's picture with these lines instead. place: the game's line in the menu, from 1."""
+def letters(picture):
+    """The shapes of letters, from the menu in a picture where it has them: {letter: rows of true and false}"""
     ink = np.isin(picture, [CHOSEN, NOT_CHOSEN])
     shapes = {letter: np.array([[pixel == "#" for pixel in row] for row in text.split()]) for letter, text in DRAWN.items()}
     for name, row in MENU_ROWS.items():
         for column, letter in enumerate(name, MENU_COLUMN):
             shapes.setdefault(letter, ink[cell(row, column)])
+    return shapes
+
+
+def question(picture, place, lines, marked):
+    """The menu's picture with these lines instead. place: the game's line in the menu, from 1."""
+    ink, shapes = np.isin(picture, [CHOSEN, NOT_CHOSEN]), letters(picture)
     arrow, result = ink[cell(ARROW_ROW + place, ARROW_COLUMN)], picture.copy()
     result[QUESTION_BOX] = "K"
     for number, text in enumerate(lines):

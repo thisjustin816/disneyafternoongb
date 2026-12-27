@@ -4,7 +4,6 @@ from engine import hooks
 from relocate import FIRST, SAME, WORK, Plan
 from tools import ranges, spans
 
-ROM_BANK = 0x18
 COLORS = 0xDC00                                # the palette of each sprite tile, one page of work RAM
 
 # Code that nothing in the ROM gives away: it is called through work RAM or by commands that look like data.
@@ -44,11 +43,11 @@ OPERANDS = {at: kinds for kinds, handlers in {
 }.items() for at in ranges(handlers)}
 
 
-def plan():
+def plan(rom_bank):
     code = hooks.stubs(vblank=0xA195, clear=0xA3F7, free=((0xC000, 0x0B00), (0xDD00, 0x02F0)), enter=0x0FE8, loop=0x0FF8, copy=0xA502,
                        colors=COLORS, attributes=0xFFCE, tile_colors=0xFFA4, cursor=0xFF9A)
     return Plan(
-        rom_bank=ROM_BANK,
+        rom_bank=rom_bank,
         rst=hooks.RSTS,
         second_half=0x2000,
         entries=ENTRIES,

@@ -2,9 +2,9 @@
 
     python3 src/verify.py SAMEBOY ROM ROM ROM ROM
 
-SAMEBOY is a SameBoy 1.0.5 source folder in which `make bootroms build/bin/BootROMs/cgb_boot_fast.bin` has run. For each game, on a cartridge whose RAM starts out random,
-the test ends a level, turns the power off, and continues from the save. It also starts a new game beside the save, erases the save from
-the menu, and checks that a damaged save is not offered."""
+SAMEBOY is a SameBoy 1.0.5 source folder in which `make bootroms build/bin/BootROMs/cgb_boot_fast.bin` has run. For each game, on a
+cartridge whose RAM starts out random, the test ends a level, turns the power off, and continues from the save. It also starts a new game
+beside the save, erases the save, and checks that a damaged save is not offered. It tests each game in the collection and by itself."""
 import argparse
 import random
 import sys
@@ -32,11 +32,14 @@ TESTS = {
 
 
 class Run:
-    """The collection on a cartridge with these RAM contents, from power-on to a game's start"""
+    """A cartridge with these RAM contents, from power-on to a game's start. single: the ROM has only this game, and no menu."""
 
-    def __init__(self, rom, name, cart):
+    def __init__(self, rom, name, cart, single):
         self.test, self.machine = TESTS[name], Machine(rom)
         self.machine.memory(CART)[:] = cart
+        if single:
+            self.machine.hold(0, 200)
+            return
         self.machine.hold(0, 300)
         self.press(START, 30)
         for _ in range(ORDER.index(name)):
@@ -78,9 +81,9 @@ class Run:
         return cart
 
 
-def check(rom, name):
+def check(rom, name, single):
     """What went wrong with a game's save"""
-    run = Run(rom, name, np.frombuffer(random.Random(name).randbytes(0x8000), np.uint8))
+    run = Run(rom, name, np.frombuffer(random.Random(name).randbytes(0x8000), np.uint8), single)
     if not run.until(run.playing):
         return "no level started"
     run.machine.hold(0, 200)
@@ -91,13 +94,13 @@ def check(rom, name):
         return "did not save"
     kept, cart = run.kept(), run.power_off()
 
-    run = Run(rom, name, cart)
+    run = Run(rom, name, cart, single)
     run.press(A, 100)
     if run.kept() != kept:
         return f"continued with {run.kept()} instead of {kept}"
     run.power_off()
 
-    run = Run(rom, name, cart)
+    run = Run(rom, name, cart, single)
     run.press(DOWN)
     run.press(A, 100)
     if run.kept() == kept:
@@ -106,7 +109,7 @@ def check(rom, name):
         return "a new game removed the save"
     run.power_off()
 
-    run = Run(rom, name, cart)
+    run = Run(rom, name, cart, single)
     for keys in DOWN, DOWN, A, A:               # Erase save, then No
         run.press(keys)
     if not run.saved():
@@ -116,14 +119,14 @@ def check(rom, name):
     if run.saved():
         return "did not erase the save"
     changed = np.nonzero(run.power_off() != cart)[0] - TESTS[name].save
-    if any((changed < 0) | (changed >= SAVE_BYTES)):
+    if not single and any((changed < 0) | (changed >= SAVE_BYTES)):         # a game by itself starts after that and uses the RAM
         return "erasing the save changed other data"
 
     save = TESTS[name].save
     for at in range(4, SAVE_BYTES - 2, 25):
         damaged = cart.copy()
         damaged[save + at] ^= 1
-        run = Run(rom, name, damaged)
+        run = Run(rom, name, damaged, single)
         run.press(A, 100)
         if run.kept() == kept:
             return f"continued from a save with a wrong byte {at}"
@@ -138,8 +141,10 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
         compile_core(args.sameboy, Path(work))
-        rom = build.build(build.read_roms(args.roms))
-        problems = {name: check(rom, name) for name in ORDER}
+        roms = build.read_roms(args.roms)
+        rom = build.build(roms)
+        problems = {name: check(rom, name, False) for name in ORDER}
+        problems |= {f"{name} by itself": check(build.build_single(name, roms[name]), name, True) for name in ORDER}
     for name, problem in problems.items():
         print(f"{name}: {problem or 'the save works'}")
     return any(problems.values())
