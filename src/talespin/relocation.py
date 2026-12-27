@@ -5,12 +5,10 @@ import codemap
 from relocate import FIRST, SAME, WORK, Plan
 from tools import BANK, lines, ranges, spans, word
 
-ROM_BANK = 0x20
-# The game's fixed bank as it was. The levels are maps of numbered pages. Near a map's edge the game reads the number of a page that does
-# not exist, takes its address from past the end of the table and finds the tiles, and what is solid, anywhere in memory. It depends on
-# what that is: many objects go away only when they hit something. So it finds what it would find on its own cartridge: the fixed bank,
-# $ff where that cartridge has no RAM, and 0 in work RAM that the game leaves alone.
-ORIGINAL_BANK = 0x5F
+# The cartridge also has the game's fixed bank as it was, in the bank `original`. The levels are maps of numbered pages. Near a map's
+# edge the game reads the number of a page that does not exist, takes its address from past the end of the table and finds the tiles, and
+# what is solid, anywhere in memory. It depends on what that is: many objects go away only when they hit something. So it finds what it
+# would find on its own cartridge: the fixed bank, $ff where that cartridge has no RAM, and 0 in work RAM that the game leaves alone.
 ZERO_BYTE, FF_BYTE = 0x0038, 0x01B5
 # The palette of each sprite tile, one page of work RAM, then of each background tile. The game's lists of objects start at $c14b and
 # have no limit. They are known to reach $c434.
@@ -80,7 +78,7 @@ def state_tables(rom):
     return tables
 
 
-def plan(rom):
+def plan(rom, rom_bank, original):
     script_words = {at + 2 * number for at, length in SCRIPT_TABLES for number in range(length)}
     pointers = codemap.follow_commands(rom, [*(word(rom, at) for at in script_words), *SCRIPTS], OPERANDS)
     level_words = [at + RECORD + PART * part + field for at, parts in LEVELS for part in range(parts) for field in (2, 4)]
@@ -90,14 +88,14 @@ def plan(rom):
     entries = [at for at in ENTRIES if not any(start <= at < end for start, end in tables)]
     entries += [handler for handlers in states.values() for handler in handlers]
     return Plan(
-        rom_bank=ROM_BANK, rst={0x08: 0x08}, second_half=0x4000, entries=entries, pointers=POINTERS, data=NOT_CODE + tables,
+        rom_bank=rom_bank, rst={0x08: 0x08}, second_half=0x4000, entries=entries, pointers=POINTERS, data=NOT_CODE + tables,
         tables=[(0x13C0, 7), (0x3663, 77), (0x0A3A, 30), *SCRIPT_TABLES, *((at, 1) for at in level_words)],
         script_words=script_words,
         script_pointers={at: found for at, found in pointers.items() if found[0] in "cphod" and 0x40 <= found[1] < 0x4000},
         mirrored=(0x3400, 0x4000, 0x9C00),
         data_first=[(start, end, ()) for start, end in spans("23ad-24a5 1cd2-2029 2029-21f4 21f4-2296 2296-23ad")],
         moved=[(0x0231, 0x0248, "w", WORK), (0x02C7, 0x02CE, "x", FIRST + WORK), (0x0A2D, 0x0A3A, "x", WORK)],
-        moved_edits=MOVED_EDITS, replaced=REPLACED, patches=PATCHES, code=code(),
+        moved_edits=MOVED_EDITS, replaced=REPLACED, patches=PATCHES, code=code(original - rom_bank),
         free_first=spans("0000-0150 1cd2-2000"), work=spans("c800-cd00 dc04-dd00"),
         # The game jumps to $dc01 at its start.
         work_bytes={0xDC01: 0xC3, 0xDC02: 0x01, 0xDC03: 0x40})
@@ -163,7 +161,8 @@ FIRST_HALF = """xor a
         ld [$4000],a"""
 
 
-def code():
+def code(original):
+    """original: the number of the bank with the fixed bank as it was, counted like the game's own banks"""
     either = FIRST + WORK
     result = {
         "an3": (either, ["an3:", "call $aa7c", "jp $ae2e"]),
@@ -206,7 +205,7 @@ def code():
             set 6,h
             .copy:
             pop af
-            ld a,${ORIGINAL_BANK - ROM_BANK:02x}
+            ld a,${original:02x}
             jp x_02c7
             .there:
             pop af
@@ -221,7 +220,7 @@ def code():
             pop hl
             ret""")),
         "page_table": (either, lines(f"""page_table:
-            ld a,${ORIGINAL_BANK - ROM_BANK:02x}
+            ld a,${original:02x}
             call x_02c7
             ld hl,${BANK + 0x1176:04x}
             ret""")),

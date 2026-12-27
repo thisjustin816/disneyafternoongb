@@ -31,6 +31,24 @@ The ROM that the web page makes also has both Rescue Rangers games:
 | `$40`-`$5D` | Pictures of the questions about a save |
 | `$61`-`$99`, `$A1`-`$DA` | Rescue Rangers, Rescue Rangers 2 |
 
+## A cartridge with one game
+
+`build_single` in `src/build.py` uses the same loader, color code and saves as the collection. The header has the original title. The menu's bank only asks about the save, and the title and menu code is left out when it is assembled.
+
+| ROM banks | Contents |
+| --- | --- |
+| `$00` | The interrupt vectors, the start and the loader |
+| `$04` | The questions about the save |
+| `$05`-`$09` | Their pictures |
+| `$0A` | Color code and tables |
+| `$0B` | TaleSpin's first bank as it was |
+| `$0C`-`$0D` | The RAM image |
+| `$10`-`$17` | The game, except DuckTales, which is in `$01`-`$03` |
+
+A game keeps its save in the same RAM bank and page as in the collection. The message for a Game Boy without color uses the letters of the menu's picture, because only DuckTales has the letters that the collection takes for it.
+
+The patches are BPS files, because most of the output is the original ROM in another place, which IPS would have to carry. What they carry themselves is the added code and tables and the picture behind the questions.
+
 ## Rescue Rangers on the page
 
 Both games are ports of the NES games. Their 6502 code is translated to Game Boy code, and their art is made smaller: scenery to three quarters of its size, figures to about five sixths.

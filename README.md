@@ -21,6 +21,21 @@ The title screen shows the collection's logo and plays the DuckTales music. The 
 
 The games play as before, with less slowdown.
 
+## One game at a time
+
+Each of the four Game Boy games also has a patch of its own in [`patches/`](patches), with the same colors and saves. The game starts at once. If it has a save, it first asks whether to continue, start a new game, or erase the save.
+
+A patch goes on the original ROM (Game Boy, USA) with any program that applies BPS files, such as [Floating IPS](https://github.com/Alcaro/Flips). The program refuses any other ROM.
+
+| Patch | MD5 of the original ROM | MD5 of the patched ROM | ROM size |
+| --- | --- | --- | --- |
+| `ducktales-color.bps` | `785441d3d75913393807b10b3194dc48` | `962b517b794f1cb606468d4a34d2b857` | 256 KiB |
+| `ducktales2-color.bps` | `b4e5876c5acedd12b62e25a12973a4ae` | `5954742d1aa62d8ae016630ab21e9e7a` | 512 KiB |
+| `talespin-color.bps` | `26c65da146faa09505c554447792e493` | `44ab02378ad21d69992b4d1e2921e16b` | 512 KiB |
+| `darkwing-color.bps` | `7d776329212fa7cc2b00c5a46f06dd92` | `eae58614f80a42e8f8b6e8df99ea6960` | 512 KiB |
+
+Each needs MBC5 and 32 KiB of battery-backed RAM, and runs only on a Game Boy Color or a console that runs its games. The save's file is named after the ROM.
+
 ## What it runs on
 
 A Game Boy Color, or an emulator or console that runs its games. A Game Boy without color shows a message instead. A cartridge needs MBC5, 4 MiB of ROM and 32 KiB of battery-backed RAM.
@@ -37,10 +52,16 @@ cd disneyafternoongb
 python3 src/build.py ducktales.gb ducktales2.gb talespin.gb darkwing.gb -o four-games.gbc
 ```
 
-The order of the ROMs does not matter. The sources of the Rescue Rangers games are not in this repository, because they hold translated code of the original games. Only the web page adds those games.
+The order of the ROMs does not matter. With only one of them, the result is that game alone, and `--patch` also writes its patch:
+
+```bash
+python3 src/build.py ducktales.gb -o ducktales.gbc --patch patches/ducktales-color.bps
+```
+
+The sources of the Rescue Rangers games are not in this repository, because they hold translated code of the original games. Only the web page adds those games.
 
 `src/verify.py` tests the saves in the emulator. [NOTES.md](NOTES.md) explains how the collection works.
 
 ## Credits
 
-The games are by Capcom, for Disney. The title screen and the menu use the logos of The Disney Afternoon Collection and its games. No ROMs are included. This is a fan project, not affiliated with Disney or Capcom.
+The games are by Capcom, for Disney. The title screen, the menu, and the questions about a save use the logos of The Disney Afternoon Collection and its games. No ROMs are included. This is a fan project, not affiliated with Disney or Capcom.
