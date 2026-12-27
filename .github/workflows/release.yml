@@ -1,0 +1,92 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      game:
+        description: Game whose patch to release
+        required: true
+        type: choice
+        options:
+          - ducktales
+          - ducktales2
+          - talespin
+          - darkwing
+      version:
+        description: Version of the patch, two numbers such as 1.0
+        required: true
+        type: string
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GAME: ${{ inputs.game }}
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Check inputs
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || fail "Run this workflow from main. This run is on $GITHUB_REF."
+          case "$GAME" in
+            ducktales) name="DuckTales" ;;
+            ducktales2) name="DuckTales 2" ;;
+            talespin) name="TaleSpin" ;;
+            darkwing) name="Darkwing Duck" ;;
+            *) fail "Unknown game '$GAME'." ;;
+          esac
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]] || fail "Version '$VERSION' is not two numbers and a dot, such as 1.0."
+          [ -f "patches/$GAME-color.bps" ] || fail "patches/$GAME-color.bps is missing."
+          tag="$GAME-v$VERSION"
+          found=0
+          git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null || found=$?
+          [ "$found" -ne 0 ] || fail "Tag $tag already exists."
+          [ "$found" -eq 2 ] || fail "Could not read the tags on origin (git exit code $found)."
+          {
+            echo "TAG=$tag"
+            echo "NAME=$name"
+          } >> "$GITHUB_ENV"
+
+      - name: Write notes and checksums
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          out="$RUNNER_TEMP/release"
+          mkdir -p "$out"
+          cp "patches/$GAME-color.bps" "$out/"
+          (cd "$out" && sha256sum -- *.bps > checksums.txt && cat checksums.txt)
+          # The README's table of patches: the file, the md5 before and after, and the ROM size
+          row=$(grep -F "| \`$GAME-color.bps\` |" README.md) || fail "README.md has no row for $GAME-color.bps."
+          [[ "$row" =~ ^\|\ [^|]+\ \|\ \`([0-9a-f]{32})\`\ \|\ \`([0-9a-f]{32})\`\ \|\ ([0-9]+\ KiB)\ \|$ ]] ||
+            fail "README.md does not have one row with two md5s and a size for $GAME-color.bps."
+          before="${BASH_REMATCH[1]}" after="${BASH_REMATCH[2]}" size="${BASH_REMATCH[3]}"
+          cat > "$out/notes.md" <<NOTES
+          Full color for $NAME (Game Boy, USA), with the colors of the NES version, a save after each finished level, and less slowdown. It runs only on a Game Boy Color or a console that runs its games.
+
+          | $NAME | md5 |
+          |---|---|
+          | Original ROM | \`$before\` |
+          | Patched ROM | \`$after\` |
+
+          Apply the \`.bps\` file to the original ROM with any program that applies BPS files, such as [Floating IPS](https://github.com/Alcaro/Flips). The program refuses any other ROM. A cartridge needs MBC5, $size of ROM, and 32 KiB of battery-backed RAM.
+
+          The [README](https://github.com/$GH_REPO/blob/$TAG/README.md) describes the patch and [the page](https://thisjustin816.github.io/disneyafternoongb/) that makes one ROM of all six games.
+
+          No ROM is included. \`checksums.txt\` has the sha256 of the patch.
+          NOTES
+          cat "$out/notes.md"
+
+      - name: Tag and release
+        run: |
+          cd "$RUNNER_TEMP/release"
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$NAME - color and saves v$VERSION" --notes-file notes.md ./*.bps checksums.txt
