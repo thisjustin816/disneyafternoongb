@@ -64,4 +64,8 @@ The sources of the Rescue Rangers games are not in this repository, because they
 
 ## Credits
 
-The games are by Capcom, for Disney. The title screen, the menu, and the questions about a save use the logos of The Disney Afternoon Collection and its games. No ROMs are included. This is a fan project, not affiliated with Disney or Capcom.
+The games are by Capcom, for Disney. The title screen, the menu, and the questions about a save use the logos of The Disney Afternoon Collection and its games. No ROMs are included.
+
+The art of the cover and label in [`docs/art/`](docs/art/) is by [Nina Matsumoto](https://www.spacecoyote.com/the-disney-afternoon-collection-cover-art/), for the official collection, developed by Digital Eclipse and published by Capcom in 2017 and by Atari on Nintendo Switch. © Disney. It is rearranged to fit. The Game Boy Color name and logo are Nintendo's. The cover and label are fan-made, and the code on the label is made up.
+
+This is a fan project, not affiliated with Disney, Capcom, Atari, Digital Eclipse, or Nintendo.

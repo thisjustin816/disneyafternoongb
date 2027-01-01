@@ -14,3 +14,8 @@
   --ready: #94e721;
 }
 h1 b { color: #ef39c6; }
+.art { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.2rem; align-items: end; margin: 1rem 0; }
+.art figure { margin: 0; text-align: center; }
+.art img { display: block; width: 100%; max-width: 20rem; height: auto; margin: 0 auto .6rem; }
+.art figcaption { font-weight: 700; }
+.credit { font-size: .85rem; }
