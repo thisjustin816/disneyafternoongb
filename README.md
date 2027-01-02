@@ -1,22 +1,19 @@
 # The Disney Afternoon Collection
 
-The six games of The Disney Afternoon Collection in one Game Boy Color ROM, all in full color and with saves:
+Four Game Boy games in one Game Boy Color ROM, all in full color and with saves:
 
 - DuckTales
 - DuckTales 2
-- Chip 'n Dale Rescue Rangers
-- Chip 'n Dale Rescue Rangers 2
 - TaleSpin
 - Darkwing Duck
 
-**[Make the ROM in the browser](https://thisjustin816.github.io/disneyafternoongb/)** from the original ROMs: four Game Boy games (USA), and both Rescue Rangers games from the NES. The files stay on the device. The NES ROMs are the ones in The Disney Afternoon Collection, and other versions may not work.
+**[Make the ROM in the browser](https://thisjustin816.github.io/disneyafternoongb/)** from the four original, unpatched Game Boy ROMs (USA). The files stay on your device.
 
 The title screen shows the collection's logo and plays the DuckTales music. The menu shows a picture for each game and plays its title music. Up, Down or Select changes the game, and A or Start starts it. To change games, turn the power off and on.
 
 ## What's added
 
 - **Color:** the colors of the four Game Boy games follow the NES versions, material by material, because the Game Boy art is redrawn at a smaller size. Scrooge's and Darkwing Duck's beaks are orange, as they are there, which takes a second sprite for some tiles.
-- **Rescue Rangers:** both games are converted from the NES to the Game Boy Color, with everything drawn smaller to fit the screen. Two players can link two consoles that each have this ROM.
 - **Saves:** a game saves when a level is finished. If a game has a save, the menu offers to continue, start a new game or erase the save. A new game keeps the old save until its first level is finished.
 
 The games play as before, with less slowdown.
@@ -38,7 +35,7 @@ Each needs MBC5 and 32 KiB of battery-backed RAM, and runs only on a Game Boy Co
 
 ## What it runs on
 
-A Game Boy Color, or an emulator or console that runs its games. A Game Boy without color shows a message instead. A cartridge needs MBC5, 4 MiB of ROM and 32 KiB of battery-backed RAM.
+A Game Boy Color, or an emulator or console that runs its games. A Game Boy without color shows a message instead. A cartridge needs MBC5, 2 MiB of ROM and 32 KiB of battery-backed RAM.
 
 ## Build it
 
@@ -56,7 +53,7 @@ The order of the ROMs does not matter. With only one of them, the result is that
 python3 src/build.py ducktales.gb -o ducktales.gbc --patch patches/ducktales-color.bps
 ```
 
-The sources of the Rescue Rangers games are not in this repository, because they hold translated code of the original games. Only the web page adds those games.
+Run `python3 src/converter.py ducktales.gb ducktales2.gb talespin.gb darkwing.gb` to rebuild the browser patch. Add `--check` to verify it without writing a file.
 
 `src/verify.py` tests the saves in the emulator. [NOTES.md](NOTES.md) explains how the collection works.
 

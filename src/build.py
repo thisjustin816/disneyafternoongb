@@ -229,7 +229,7 @@ def collection():
 
 def read_roms(paths):
     """{name: the ROM}, whatever the order of the files: one game, or all of them"""
-    games = {game["sha256"]: game for game in collection()["games"] if game.get("system") != "NES"}
+    games = {game["sha256"]: game for game in collection()["games"]}
     roms = {}
     for path in paths:
         data = Path(path).read_bytes()
