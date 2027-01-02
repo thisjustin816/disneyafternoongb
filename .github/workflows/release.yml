@@ -80,7 +80,7 @@ jobs:
 
           Apply the \`.bps\` file to the original ROM with any program that applies BPS files, such as [Floating IPS](https://github.com/Alcaro/Flips). The program refuses any other ROM. A cartridge needs MBC5, $size of ROM, and 32 KiB of battery-backed RAM.
 
-          The [README](https://github.com/$GH_REPO/blob/$TAG/README.md) describes the patch and [the page](https://thisjustin816.github.io/disneyafternoongb/) that makes one ROM of all six games.
+          The [README](https://github.com/$GH_REPO/blob/$TAG/README.md) describes the patch and [the page](https://thisjustin816.github.io/disneyafternoongb/) that builds the collection.
 
           No ROM is included. \`checksums.txt\` has the sha256 of the patch.
           NOTES
